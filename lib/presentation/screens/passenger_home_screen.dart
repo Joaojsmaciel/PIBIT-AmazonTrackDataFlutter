@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:amazon_track_data/core/utils/formatters.dart';
 import 'package:amazon_track_data/data/models/boat_model.dart';
 import 'package:amazon_track_data/data/models/user_model.dart';
 import 'package:amazon_track_data/core/extensions/context_extensions.dart';
@@ -395,8 +396,8 @@ String _formatRemaining(Duration? duration) {
 String _formatRemainingDistance(double? meters) {
   if (meters == null) return '—';
   return meters >= 1000
-      ? '${(meters / 1000).toStringAsFixed(1)} km'
-      : '${meters.toStringAsFixed(0)} m';
+      ? '${formatDecimal((meters / 1000), 1)} km'
+      : '${formatDecimal(meters, 0)} m';
 }
 
 // ─── Aba 1: Embarcações ───────────────────────────────────────────────────────

@@ -33,6 +33,7 @@ class FirebaseStorageDatasource {
       final ref = _storage.ref().child('boat_images/$boatId.jpg');
       await ref.delete();
     } on FirebaseException catch (e) {
+      if (e.code == 'object-not-found') return; // embarcação sem foto
       throw StorageFailure(
         message: e.message ?? 'Erro ao deletar imagem',
         code: e.code,

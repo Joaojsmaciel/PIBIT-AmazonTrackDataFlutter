@@ -89,6 +89,19 @@ class FirebaseAuthDatasource {
     }
   }
 
+  /// Remove a credencial recém-criada quando o cadastro não pode ser concluído
+  /// (por exemplo, CPF já usado), evitando conta órfã no Firebase Auth.
+  Future<void> deleteCurrentUser() async {
+    try {
+      await _firebaseAuth.currentUser?.delete();
+    } on FirebaseAuthException catch (e) {
+      throw FirebaseAuthFailure(
+        message: e.message ?? 'Erro ao remover conta',
+        code: e.code,
+      );
+    }
+  }
+
   String? getCurrentUserId() {
     return _firebaseAuth.currentUser?.uid;
   }
@@ -97,7 +110,10 @@ class FirebaseAuthDatasource {
     try {
       final googleUser = await GoogleSignIn().signIn();
       if (googleUser == null) {
-        throw FirebaseAuthFailure(message: 'Login com Google cancelado');
+        throw FirebaseAuthFailure(
+          message: 'Login com Google cancelado',
+          code: 'google-sign-in-cancelled',
+        );
       }
       final googleAuth = await googleUser.authentication;
       final credential = GoogleAuthProvider.credential(

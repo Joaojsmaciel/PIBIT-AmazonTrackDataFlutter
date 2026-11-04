@@ -5,6 +5,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:amazon_track_data/data/datasources/local_database.dart';
 import 'package:amazon_track_data/data/models/local_location_point.dart';
 
 /// Callback invocado pelo [OfflineSyncService] ao tentar sincronizar um ponto
@@ -35,6 +36,8 @@ class OfflineSyncService {
   static const String _storageKey = 'amazon_offline_location_queue';
   static const Duration _retryInterval = Duration(seconds: 30);
   static const int _maxBatchSize = 50;
+
+  final LocalDatabaseService _localDatabase = LocalDatabaseService();
 
   SyncPointCallback? _syncCallback;
   StreamSubscription<ConnectivityResult>? _connectivitySubscription;
@@ -116,10 +119,13 @@ class OfflineSyncService {
     }
   }
 
-  /// Número de pontos pendentes de sincronização.
+  /// Número total de pontos pendentes de sincronização: fila desta classe
+  /// **mais** a fila SQLite gravada pelo rastreamento em background
+  /// ([LocalDatabaseService]). É o valor exibido no indicador do mapa.
   Future<int> getPendingCount() async {
     final points = await getPendingPoints();
-    return points.length;
+    final rastreamento = await _localDatabase.getPendingCount();
+    return points.length + rastreamento;
   }
 
   /// Remove manualmente todos os pontos já sincronizados da fila local.
@@ -156,30 +162,29 @@ class OfflineSyncService {
       debugPrint('[OfflineSyncService] Sincronizando ${pending.length} ponto(s)...');
 
       final batch = pending.take(_maxBatchSize).toList();
-      int synced = 0;
+      final confirmados = <String>{};
 
       for (final point in batch) {
         try {
           final success = await _syncCallback!(point);
-          if (success) {
-            // Marca como sincronizado na fila em memória
-            final idx = queue.indexWhere((p) => p.id == point.id);
-            if (idx != -1) queue[idx].sincronizado = true;
-            synced++;
-          }
+          if (success) confirmados.add(point.id);
         } catch (e) {
           debugPrint('[OfflineSyncService] Falha ao sincronizar ponto ${point.id}: $e');
         }
       }
 
-      // Remove os sincronizados e persiste
-      queue.removeWhere((p) => p.sincronizado);
-      await _persistQueue(prefs, queue);
+      // Relê a fila antes de persistir: pontos salvos por savePoint durante o
+      // envio não podem ser sobrescritos pela cópia carregada no início do
+      // ciclo (DEF-03). Remove apenas os ids confirmados pelo servidor.
+      // Leitura e gravação sem await entre elas (atômicas neste isolate).
+      final atual = _loadQueue(prefs)
+        ..removeWhere((p) => p.sincronizado || confirmados.contains(p.id));
+      await _persistQueue(prefs, atual);
       await _emitPendingCount();
 
       debugPrint(
-          '[OfflineSyncService] $synced/${batch.length} pontos sincronizados. '
-          'Restante: ${queue.length}');
+          '[OfflineSyncService] ${confirmados.length}/${batch.length} pontos sincronizados. '
+          'Restante: ${atual.length}');
     } catch (e) {
       debugPrint('[OfflineSyncService] Erro durante sync: $e');
     } finally {

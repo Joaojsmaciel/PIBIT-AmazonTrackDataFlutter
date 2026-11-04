@@ -73,8 +73,14 @@ class LocalDatabaseService {
 
   /// Persiste um ponto GPS.
   ///
-  /// Usa [ConflictAlgorithm.ignore] para deduplicar por [id].
-  Future<void> insertLocation(LocationModel location) async {
+  /// Usa [ConflictAlgorithm.ignore] para deduplicar por [id]. Leituras com
+  /// coordenadas ou precisão inválidas (RD-02, RD-04) não entram na fila de
+  /// sincronização; nesse caso retorna `false`.
+  Future<bool> insertLocation(LocationModel location) async {
+    if (!location.isValid) {
+      debugPrint('[LocalDB] Leitura inválida descartada.');
+      return false;
+    }
     try {
       final db = await _db;
       final id = '${location.userId}_${location.timestamp}';
@@ -88,6 +94,7 @@ class LocalDatabaseService {
         },
         conflictAlgorithm: ConflictAlgorithm.ignore,
       );
+      return true;
     } catch (e) {
       throw LocalDatabaseFailure(message: 'Erro ao inserir localização: $e');
     }

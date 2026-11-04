@@ -291,8 +291,12 @@ class _BoatRegistrationScreenState
                 ),
                 keyboardType: TextInputType.number,
                 validator: (value) {
-                  if (value == null || value.isEmpty) {
+                  if (value == null || value.trim().isEmpty) {
                     return 'Capacidade é obrigatória';
+                  }
+                  final capacidade = int.tryParse(value.trim());
+                  if (capacidade == null || capacidade <= 0) {
+                    return 'Informe um número inteiro maior que zero';
                   }
                   return null;
                 },

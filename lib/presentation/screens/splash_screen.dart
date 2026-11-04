@@ -16,7 +16,14 @@ class SplashScreen extends ConsumerWidget {
         if (isAuthenticated) {
           Future.microtask(() async {
             final authRepo = ref.read(authRepositoryProvider);
-            final user = await authRepo.getCurrentUser();
+            UserModel? user;
+            try {
+              user = await authRepo.getCurrentUser();
+            } catch (_) {
+              // Conta desativada (sessão já encerrada) ou perfil inacessível.
+              if (context.mounted) context.go('/login');
+              return;
+            }
             if (!context.mounted) return;
             if (user?.userType == UserType.passageiro) {
               context.go('/passenger-home');

@@ -29,6 +29,22 @@ class LocationModel extends Equatable {
     required this.userName,
   });
 
+  /// Leitura utilizável (RD-02, RD-04): latitude em [-90, 90], longitude em
+  /// [-180, 180] e precisão finita e não negativa.
+  static bool isValidReading(
+    double latitude,
+    double longitude,
+    double accuracy,
+  ) =>
+      latitude.isFinite &&
+      longitude.isFinite &&
+      accuracy.isFinite &&
+      latitude.abs() <= 90 &&
+      longitude.abs() <= 180 &&
+      accuracy >= 0;
+
+  bool get isValid => isValidReading(latitude, longitude, accuracy);
+
   Map<String, dynamic> toMap() {
     return {
       'userId': userId,
@@ -66,6 +82,7 @@ class LocationModel extends Equatable {
   LocationModel copyWith({
     String? userId,
     String? tripId,
+    String? boatId,
     double? latitude,
     double? longitude,
     double? speed,
@@ -79,6 +96,7 @@ class LocationModel extends Equatable {
     return LocationModel(
       userId: userId ?? this.userId,
       tripId: tripId ?? this.tripId,
+      boatId: boatId ?? this.boatId,
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
       speed: speed ?? this.speed,
@@ -95,6 +113,7 @@ class LocationModel extends Equatable {
   List<Object?> get props => [
     userId,
     tripId,
+    boatId,
     latitude,
     longitude,
     speed,

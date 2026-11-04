@@ -33,6 +33,44 @@ class FirestoreDatasource {
     }
   }
 
+  /// Cria o perfil reservando o CPF no índice `cpfs/{cpf}` na mesma transação,
+  /// de modo que dois perfis nunca compartilhem o mesmo CPF (UC-01, RN-02).
+  ///
+  /// Lança [ValidationFailure] com `code: 'cpf-already-in-use'` quando o CPF
+  /// já pertence a outra conta.
+  Future<void> createUserWithUniqueCpf(UserModel user) async {
+    final cpf = user.cpf.replaceAll(RegExp(r'\D'), '');
+    if (cpf.isEmpty) return createUser(user);
+
+    final userRef =
+        _firestore.collection(FirestorePaths.usersCollection).doc(user.uid);
+    final cpfRef = _firestore.collection(FirestorePaths.cpfsCollection).doc(cpf);
+
+    bool cpfEmUso = false;
+    try {
+      await _firestore.runTransaction((tx) async {
+        final reserva = await tx.get(cpfRef);
+        if (reserva.exists && reserva.data()?['uid'] != user.uid) {
+          cpfEmUso = true;
+          return;
+        }
+        if (!reserva.exists) tx.set(cpfRef, {'uid': user.uid});
+        tx.set(userRef, user.toMap());
+      });
+    } on FirebaseException catch (e) {
+      throw FirestoreFailure(
+        message: e.message ?? 'Erro ao criar usuário',
+        code: e.code,
+      );
+    }
+    if (cpfEmUso) {
+      throw ValidationFailure(
+        message: 'Este CPF já está cadastrado em outra conta.',
+        code: 'cpf-already-in-use',
+      );
+    }
+  }
+
   Future<UserModel?> getUser(String uid) async {
     try {
       final doc = await _firestore

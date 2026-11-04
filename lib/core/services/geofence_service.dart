@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
 import 'package:amazon_track_data/core/services/notification_service.dart';
+import 'package:amazon_track_data/core/utils/formatters.dart';
 import 'package:amazon_track_data/data/models/port_model.dart';
 
 /// Evento emitido pelo [GeofenceService] sempre que a embarcação muda de
@@ -36,7 +37,7 @@ class GeofenceEvent {
     if (distanciaMetros < 1000) {
       return '${distanciaMetros.toStringAsFixed(0)} m';
     }
-    return '${(distanciaMetros / 1000).toStringAsFixed(1)} km';
+    return '${formatDecimal(distanciaMetros / 1000, 1)} km';
   }
 
   /// ETA formatado para exibição no UI.
@@ -56,7 +57,7 @@ class GeofenceEvent {
 
   /// Velocidade em km/h para exibição.
   String get velocidadeKmhFormatada =>
-      '${(velocidadeMps * 3.6).toStringAsFixed(1)} km/h';
+      '${formatDecimal(velocidadeMps * 3.6, 1)} km/h';
 }
 
 /// Serviço de geofencing para portos fluviais do Amazonas.
@@ -98,11 +99,14 @@ class GeofenceService {
   /// Estado atual de cada porto: id → [GeofenceStatus].
   final Map<int, GeofenceStatus> _statusMap = {};
 
-  /// Timestamp da última notificação enviada por porto (para debounce).
-  final Map<int, DateTime> _lastNotificationTime = {};
+  /// Timestamp da última notificação por porto e tipo de evento (debounce).
+  final Map<String, DateTime> _lastNotificationTime = {};
 
-  /// Intervalo mínimo entre notificações do mesmo porto para evitar spam.
+  /// Intervalo mínimo entre notificações do mesmo tipo e porto (anti-spam).
   static const Duration _debounceDuration = Duration(minutes: 3);
+
+  /// Margem para sair de uma zona (histerese contra ruído de GPS).
+  static const double histereseMetros = 20;
 
   /// Controla se notificações devem ser disparadas.
   /// Ativado apenas quando um passageiro seleciona um barco para acompanhar.
@@ -121,9 +125,9 @@ class GeofenceService {
         porto.longitude,
       );
 
-      final novoStatus = _calcularStatus(porto, distancia);
       final statusAnterior =
           _statusMap[porto.id] ?? GeofenceStatus.foraDaZona;
+      final novoStatus = _calcularStatus(porto, distancia, statusAnterior);
 
       if (novoStatus != statusAnterior) {
         _statusMap[porto.id] = novoStatus;
@@ -172,7 +176,7 @@ class GeofenceService {
         minDistancia = distancia;
         closest = GeofenceEvent(
           porto: porto,
-          status: _calcularStatus(porto, distancia),
+          status: _calcularStatus(porto, distancia, _statusMap[porto.id]),
           distanciaMetros: distancia,
           etaSegundos: _calcularEta(distancia, speedMps),
           velocidadeMps: speedMps,
@@ -186,9 +190,27 @@ class GeofenceService {
   // Helpers internos
   // ---------------------------------------------------------------------------
 
-  GeofenceStatus _calcularStatus(PortModel porto, double distancia) {
-    if (distancia <= porto.raioAtracacao) return GeofenceStatus.atracado;
-    if (distancia <= porto.raioAproximacao) return GeofenceStatus.aproximando;
+  /// Classifica a distância com histerese (RF-GEO-02): entrar numa zona usa o
+  /// raio exato; sair dela exige ultrapassar o raio em [histereseMetros].
+  /// Assim o ruído de GPS (±5 m) no limite não alterna o estado a cada leitura.
+  GeofenceStatus _calcularStatus(
+    PortModel porto,
+    double distancia, [
+    GeofenceStatus? anterior,
+  ]) {
+    final margemAtracacao =
+        anterior == GeofenceStatus.atracado ? histereseMetros : 0.0;
+    final margemAproximacao = anterior == null ||
+            anterior == GeofenceStatus.foraDaZona
+        ? 0.0
+        : histereseMetros;
+
+    if (distancia <= porto.raioAtracacao + margemAtracacao) {
+      return GeofenceStatus.atracado;
+    }
+    if (distancia <= porto.raioAproximacao + margemAproximacao) {
+      return GeofenceStatus.aproximando;
+    }
     return GeofenceStatus.foraDaZona;
   }
 
@@ -215,38 +237,46 @@ class GeofenceService {
 
     switch (novoStatus) {
       case GeofenceStatus.aproximando:
-        if (_podeNotificar(porto.id)) {
+        // Atracado → aproximando é a embarcação deixando o porto: não é
+        // aproximação (RF-GEO-04). Só anuncia quem chega de fora da zona.
+        if (statusAnterior == GeofenceStatus.foraDaZona &&
+            _podeNotificar(porto.id, novoStatus)) {
           _notificationService.showApproaching(porto.nome);
-          _registrarNotificacao(porto.id);
+          _registrarNotificacao(porto.id, novoStatus);
         }
         break;
 
       case GeofenceStatus.atracado:
-        if (_podeNotificar(porto.id)) {
+        if (_podeNotificar(porto.id, novoStatus)) {
           _notificationService.showDocked(porto.nome);
-          _registrarNotificacao(porto.id);
+          _registrarNotificacao(porto.id, novoStatus);
         }
         break;
 
       case GeofenceStatus.foraDaZona:
         // Só notifica saída se estava dentro de uma zona
         if (statusAnterior != GeofenceStatus.foraDaZona &&
-            _podeNotificar(porto.id)) {
+            _podeNotificar(porto.id, novoStatus)) {
           _notificationService.showDeparted(porto.nome);
-          _registrarNotificacao(porto.id);
+          _registrarNotificacao(porto.id, novoStatus);
         }
         break;
     }
   }
 
-  bool _podeNotificar(int portoId) {
-    final lastTime = _lastNotificationTime[portoId];
+  /// O intervalo mínimo vale por porto **e** por tipo de evento (RF-GEO-03):
+  /// um alerta de aproximação não suprime o de atracação logo em seguida.
+  String _chaveNotificacao(int portoId, GeofenceStatus tipo) =>
+      '$portoId:${tipo.name}';
+
+  bool _podeNotificar(int portoId, GeofenceStatus tipo) {
+    final lastTime = _lastNotificationTime[_chaveNotificacao(portoId, tipo)];
     if (lastTime == null) return true;
     return DateTime.now().difference(lastTime) > _debounceDuration;
   }
 
-  void _registrarNotificacao(int portoId) {
-    _lastNotificationTime[portoId] = DateTime.now();
+  void _registrarNotificacao(int portoId, GeofenceStatus tipo) {
+    _lastNotificationTime[_chaveNotificacao(portoId, tipo)] = DateTime.now();
   }
 
   void _emit(GeofenceEvent event) {

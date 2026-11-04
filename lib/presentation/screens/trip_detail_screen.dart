@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:amazon_track_data/core/utils/formatters.dart';
 import 'package:amazon_track_data/data/models/trip_summary.dart';
 import 'package:amazon_track_data/presentation/providers/trip_provider.dart';
 
@@ -292,7 +293,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen>
                               icon: Icons.speed,
                               label: 'Vel. média',
                               value:
-                                  '${s.avgSpeedKmh.toStringAsFixed(1)} km/h',
+                                  '${formatDecimal(s.avgSpeedKmh, 1)} km/h',
                               color: Colors.orange,
                             ),
                           ],
@@ -306,8 +307,8 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen>
                               icon: Icons.straighten,
                               label: 'Distância',
                               value: s.totalDistanceKm >= 1
-                                  ? '${s.totalDistanceKm.toStringAsFixed(2)} km'
-                                  : '${s.totalDistanceMeters.toStringAsFixed(0)} m',
+                                  ? '${formatDecimal(s.totalDistanceKm, 2)} km'
+                                  : '${formatDecimal(s.totalDistanceMeters, 0)} m',
                               color: Colors.green,
                             ),
                             _StatTile(

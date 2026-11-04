@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:amazon_track_data/core/errors/error_messages.dart';
 import 'package:amazon_track_data/core/validators/validators.dart';
 import 'package:amazon_track_data/core/extensions/context_extensions.dart';
 import 'package:amazon_track_data/data/models/user_model.dart';
@@ -75,7 +76,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         if (mounted) context.go('/login');
       }
     } catch (e) {
-      if (mounted) context.showErrorSnackBar(e.toString());
+      if (mounted) context.showErrorSnackBar(mensagemAmigavel(e));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -101,7 +102,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             const SizedBox(height: 8),
             const Text(
               'Selecione seu perfil para continuar com o Google.',
-              style: TextStyle(color: Colors.grey),
+              style: TextStyle(color: Color(0xFF616161)),
             ),
             const SizedBox(height: 20),
             ListTile(
@@ -145,7 +146,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         }
       }
     } catch (e) {
-      if (mounted) context.showErrorSnackBar(e.toString());
+      if (mounted) context.showErrorSnackBar(mensagemAmigavel(e));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -158,6 +159,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         title: const Text('Cadastro'),
         elevation: 0,
         leading: IconButton(
+          tooltip: 'Voltar ao login',
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.go('/login'),
         ),
@@ -206,6 +208,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                   hintText: 'Senha',
                   prefixIcon: const Icon(Icons.lock),
                   suffixIcon: IconButton(
+                    tooltip: ref.watch(_obscurePasswordProvider)
+                        ? 'Mostrar senha'
+                        : 'Ocultar senha',
                     icon: Icon(
                       ref.watch(_obscurePasswordProvider)
                           ? Icons.visibility_off
@@ -227,6 +232,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                   hintText: 'Confirmar Senha',
                   prefixIcon: const Icon(Icons.lock),
                   suffixIcon: IconButton(
+                    tooltip: ref.watch(_obscureConfirmPasswordProvider)
+                        ? 'Mostrar confirmação de senha'
+                        : 'Ocultar confirmação de senha',
                     icon: Icon(
                       ref.watch(_obscureConfirmPasswordProvider)
                           ? Icons.visibility_off
@@ -247,6 +255,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
               const SizedBox(height: 16),
               DropdownButtonFormField<UserType>(
                 value: _selectedUserType,
+                // Ocupa a largura disponível e reduz o texto em vez de
+                // transbordar em telas estreitas com fonte ampliada (RNF-COM-02).
+                isExpanded: true,
                 decoration: const InputDecoration(
                   hintText: 'Tipo de Usuário',
                   prefixIcon: Icon(Icons.person_outline),
@@ -297,7 +308,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: Text('ou',
-                        style: TextStyle(color: Colors.grey[600])),
+                        style: TextStyle(color: Colors.grey[700])),
                   ),
                   const Expanded(child: Divider()),
                 ],

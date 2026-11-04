@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:amazon_track_data/core/utils/formatters.dart';
 import 'package:amazon_track_data/presentation/providers/boat_provider.dart';
 import 'package:amazon_track_data/presentation/providers/location_provider.dart';
 
@@ -440,8 +441,8 @@ String _formatDuration(Duration? duration) {
 String _formatDistance(double? meters) {
   if (meters == null) return '—';
   return meters >= 1000
-      ? '${(meters / 1000).toStringAsFixed(1)} km'
-      : '${meters.toStringAsFixed(0)} m';
+      ? '${formatDecimal((meters / 1000), 1)} km'
+      : '${formatDecimal(meters, 0)} m';
 }
 
 class _MetricsRow extends StatelessWidget {

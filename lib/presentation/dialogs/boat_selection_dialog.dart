@@ -6,7 +6,7 @@ import 'package:amazon_track_data/data/models/trip_start_params.dart';
 import 'package:amazon_track_data/presentation/providers/boat_provider.dart';
 import 'package:amazon_track_data/presentation/providers/location_provider.dart';
 import 'package:amazon_track_data/presentation/providers/route_provider.dart';
-import 'package:amazon_track_data/core/extensions/context_extensions.dart';
+import 'package:amazon_track_data/core/errors/error_messages.dart';
 
 class BoatSelectionDialog extends ConsumerStatefulWidget {
   const BoatSelectionDialog({Key? key}) : super(key: key);
@@ -387,6 +387,10 @@ class _BoatSelectionDialogState extends ConsumerState<BoatSelectionDialog> {
             .map((stop) => _stopLabel(stop.name, stop.city))
             .where((name) => name.isNotEmpty)
             .toList();
+    // O diálogo é desmontado ao fechar: guarda o messenger da tela de baixo
+    // para exibir a confirmação ou o erro depois (DEF-24).
+    final messenger = ScaffoldMessenger.of(context);
+    final corErro = Theme.of(context).colorScheme.error;
     Navigator.pop(context);
 
     final params = TripStartParams(
@@ -423,21 +427,22 @@ class _BoatSelectionDialogState extends ConsumerState<BoatSelectionDialog> {
 
     ref.invalidate(startTrackingProvider(params));
 
+    void avisarErro(Object erro) => messenger.showSnackBar(SnackBar(
+          content: Text(
+              'Erro ao iniciar rastreamento: ${mensagemAmigavel(erro)}'),
+          backgroundColor: corErro,
+        ));
+
     try {
       ref.read(startTrackingProvider(params).future).then((_) {
-        if (context.mounted) {
-          context.showSuccessSnackBar(
-              'Rastreamento iniciado: ${params.departurePoint} → ${params.arrivalPoint}');
-        }
-      }).catchError((error) {
-        if (context.mounted) {
-          context.showErrorSnackBar('Erro ao iniciar rastreamento: $error');
-        }
-      });
+        messenger.showSnackBar(SnackBar(
+          content: Text(
+              'Rastreamento iniciado: ${params.departurePoint} → ${params.arrivalPoint}'),
+          backgroundColor: Colors.green,
+        ));
+      }).catchError(avisarErro);
     } catch (e) {
-      if (context.mounted) {
-        context.showErrorSnackBar('Erro ao iniciar rastreamento: $e');
-      }
+      avisarErro(e);
     }
   }
 
