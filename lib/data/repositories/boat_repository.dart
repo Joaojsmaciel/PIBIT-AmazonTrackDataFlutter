@@ -82,7 +82,11 @@ class BoatRepository {
   Future<void> deleteBoat(String boatId) async {
     try {
       await _firestoreDatasource.deleteBoat(boatId);
-      await _storageDatasource.deleteBoatImage(boatId);
+      // A embarcação já está desativada; a foto é removida em melhor esforço
+      // (pode não existir) e uma falha aqui não desfaz nem esconde a exclusão.
+      try {
+        await _storageDatasource.deleteBoatImage(boatId);
+      } catch (_) {}
     } catch (e) {
       rethrow;
     }

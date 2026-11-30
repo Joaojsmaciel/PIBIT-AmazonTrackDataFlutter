@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:amazon_track_data/core/utils/formatters.dart';
 import 'package:amazon_track_data/data/models/boat_model.dart';
 import 'package:amazon_track_data/data/models/route_model.dart';
 import 'service_provider.dart';
@@ -78,8 +79,7 @@ class ActiveTripInfo {
     this.destinationLongitude,
   });
 
-  String get speedKmh =>
-      ((speedMs < 0 ? 0 : speedMs) * 3.6).toStringAsFixed(1);
+  String get speedKmh => formatDecimal((speedMs < 0 ? 0 : speedMs) * 3.6, 1);
 
   bool get hasDestinationCoordinates {
     final lat = destinationLatitude;

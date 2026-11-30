@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:amazon_track_data/core/utils/formatters.dart';
 import 'package:amazon_track_data/data/models/trip_summary.dart';
 import 'package:amazon_track_data/data/models/boat_model.dart';
 import 'package:amazon_track_data/presentation/providers/auth_provider.dart';
@@ -266,13 +267,13 @@ class _TripCard extends StatelessWidget {
                       icon: Icons.speed,
                       label: 'Vel. média',
                       value:
-                          '${trip.avgSpeedKmh.toStringAsFixed(1)} km/h'),
+                          '${formatDecimal(trip.avgSpeedKmh, 1)} km/h'),
                   _Stat(
                       icon: Icons.straighten,
                       label: 'Distância',
                       value: trip.totalDistanceKm >= 1
-                          ? '${trip.totalDistanceKm.toStringAsFixed(2)} km'
-                          : '${trip.totalDistanceMeters.toStringAsFixed(0)} m'),
+                          ? '${formatDecimal(trip.totalDistanceKm, 2)} km'
+                          : '${formatDecimal(trip.totalDistanceMeters, 0)} m'),
                 ],
               ),
             ],

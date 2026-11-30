@@ -1,0 +1,11 @@
+# Copie para android/key.properties (ignorado pelo git) e preencha.
+#
+# Gerar o keystore uma única vez e guardá-lo com backup fora do repositório:
+#   keytool -genkey -v -keystore %USERPROFILE%\amazontrack-upload.jks ^
+#     -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+#
+# Perder o keystore impede publicar atualizações com a mesma assinatura.
+storePassword=<senha do keystore>
+keyPassword=<senha da chave>
+keyAlias=upload
+storeFile=C:/Users/<usuario>/amazontrack-upload.jks

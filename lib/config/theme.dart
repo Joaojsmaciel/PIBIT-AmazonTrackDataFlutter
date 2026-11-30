@@ -43,9 +43,11 @@ class AppTheme {
           ),
         ),
       ),
+      // primaryDark (#1565C0) sobre o fundo #F5F5F5 dá ≈ 5,3:1; a cor
+      // primária (#1976D2) dava 4,2:1, abaixo do mínimo WCAG AA (RNF-USA-04).
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: primaryColor,
+          foregroundColor: primaryDark,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -65,8 +67,9 @@ class AppTheme {
           borderRadius: BorderRadius.circular(8),
           borderSide: const BorderSide(color: errorColor),
         ),
-        labelStyle: const TextStyle(color: Colors.grey),
-        hintStyle: const TextStyle(color: Colors.grey),
+        // grey[700] (#616161) mantém contraste ≥ 4,5:1 sobre branco e #F5F5F5.
+        labelStyle: TextStyle(color: Colors.grey[700]),
+        hintStyle: TextStyle(color: Colors.grey[700]),
       ),
       cardTheme: CardThemeData(
         elevation: 2,

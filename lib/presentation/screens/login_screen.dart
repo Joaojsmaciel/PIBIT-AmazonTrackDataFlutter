@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:amazon_track_data/core/errors/error_messages.dart';
 import 'package:amazon_track_data/core/validators/validators.dart';
 import 'package:amazon_track_data/core/extensions/context_extensions.dart';
 import 'package:amazon_track_data/data/models/user_model.dart';
@@ -45,7 +46,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         }
       }
     } catch (e) {
-      if (mounted) context.showErrorSnackBar(e.toString());
+      if (mounted) context.showErrorSnackBar(mensagemAmigavel(e));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -64,7 +65,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         }
       }
     } catch (e) {
-      if (mounted) context.showErrorSnackBar(e.toString());
+      if (mounted) context.showErrorSnackBar(mensagemAmigavel(e));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -105,6 +106,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   hintText: 'Senha',
                   prefixIcon: const Icon(Icons.lock),
                   suffixIcon: IconButton(
+                    tooltip:
+                        _obscurePassword ? 'Mostrar senha' : 'Ocultar senha',
                     icon: Icon(
                       _obscurePassword ? Icons.visibility_off : Icons.visibility,
                     ),
@@ -139,7 +142,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: Text('ou',
-                        style: TextStyle(color: Colors.grey[600])),
+                        style: TextStyle(color: Colors.grey[700])),
                   ),
                   const Expanded(child: Divider()),
                 ],

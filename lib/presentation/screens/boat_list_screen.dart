@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:amazon_track_data/core/errors/error_messages.dart';
 import 'package:amazon_track_data/data/models/boat_model.dart';
 import 'package:amazon_track_data/presentation/providers/boat_provider.dart';
 
@@ -114,14 +115,19 @@ class _BoatListScreenState extends ConsumerState<BoatListScreen> {
                           try {
                             await ref
                                 .read(deleteBoatProvider(boat.id).future);
-                            ref.invalidate(userBoatsProvider);
                           } catch (e) {
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                    content:
-                                        Text('Erro ao deletar: $e')),
+                                    content: Text(
+                                        'Erro ao deletar: ${mensagemAmigavel(e)}')),
                               );
+                            }
+                          } finally {
+                            // Recarrega sempre: a lista reflete o estado real
+                            // no Firestore mesmo após falha parcial (DEF-21).
+                            if (context.mounted) {
+                              ref.invalidate(userBoatsProvider);
                             }
                           }
                         }

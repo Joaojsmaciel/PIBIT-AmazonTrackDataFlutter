@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:amazon_track_data/core/utils/formatters.dart';
 import 'package:amazon_track_data/data/models/trip_summary.dart';
 import 'package:amazon_track_data/presentation/providers/auth_provider.dart';
 import 'package:amazon_track_data/presentation/providers/trip_provider.dart';
@@ -191,14 +192,14 @@ class _TripHistoryCard extends StatelessWidget {
                   _StatChip(
                     icon: Icons.speed,
                     label:
-                        '${trip.avgSpeedKmh.toStringAsFixed(1)} km/h',
+                        '${formatDecimal(trip.avgSpeedKmh, 1)} km/h',
                     color: Colors.orange,
                   ),
                   const SizedBox(width: 8),
                   _StatChip(
                     icon: Icons.straighten,
                     label:
-                        '${trip.totalDistanceKm.toStringAsFixed(1)} km',
+                        '${formatDecimal(trip.totalDistanceKm, 1)} km',
                     color: Colors.purple,
                   ),
                   const SizedBox(width: 8),

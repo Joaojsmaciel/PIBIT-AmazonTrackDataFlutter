@@ -1,0 +1,9 @@
+{
+  "name": "atd-cpf-index-backfill",
+  "private": true,
+  "type": "module",
+  "description": "Preenche o índice cpfs/{cpf} para perfis anteriores à correção do DEF-09",
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}

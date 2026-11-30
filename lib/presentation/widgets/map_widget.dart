@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:amazon_track_data/core/utils/formatters.dart';
 import 'package:amazon_track_data/core/services/geofence_service.dart';
 import 'package:amazon_track_data/data/models/port_model.dart';
 import 'package:amazon_track_data/data/models/tracked_user_model.dart';
@@ -126,7 +127,7 @@ class MapWidget extends StatelessWidget {
                     point: LatLng(user.latitude, user.longitude),
                     child: GestureDetector(
                       onTap: () {
-                        final speedKmh = (user.speed * 3.6).toStringAsFixed(1);
+                        final speedKmh = formatDecimal(user.speed * 3.6, 1);
                         showDialog(
                           context: context,
                           builder: (_) => AlertDialog(

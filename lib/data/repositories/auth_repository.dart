@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:amazon_track_data/core/errors/failures.dart';
 import 'package:amazon_track_data/data/datasources/firebase_auth_datasource.dart';
 import 'package:amazon_track_data/data/datasources/firestore_datasource.dart';
 import 'package:amazon_track_data/data/models/user_model.dart';
@@ -34,28 +35,51 @@ class AuthRepository {
       createdAt: DateTime.now().millisecondsSinceEpoch,
     );
 
-    debugPrint('[signUp] Auth user criado: ${user.uid}');
-    debugPrint('[signUp] Salvando no Firestore: ${user.toMap()}');
+    // Nenhum dado pessoal (perfil, CPF, e-mail) é registrado em log (RNF-SEG-03).
+    if (kDebugMode) debugPrint('[signUp] Credencial criada; gravando perfil.');
 
     // Retry com backoff progressivo — o Firestore pode estar transitoriamente
     // indisponível logo após a criação do usuário no Firebase Auth.
     Object? lastError;
     for (int attempt = 0; attempt < 3; attempt++) {
       if (attempt > 0) {
-        debugPrint('[signUp] Tentativa ${attempt + 1}/3 após falha: $lastError');
+        if (kDebugMode) debugPrint('[signUp] Tentativa ${attempt + 1}/3.');
         await Future.delayed(Duration(seconds: attempt));
       }
       try {
-        await _firestoreDatasource.createUser(user);
-        debugPrint('[signUp] Usuário salvo no Firestore com sucesso!');
+        await _firestoreDatasource.createUserWithUniqueCpf(user);
         return;
+      } on ValidationFailure {
+        // CPF já usado por outra conta (UC-01): não adianta repetir. Remove a
+        // credencial recém-criada para que o e-mail possa ser reutilizado.
+        await _descartarCredencialCriada();
+        rethrow;
       } catch (e) {
         lastError = e;
-        debugPrint('[signUp] Erro na tentativa ${attempt + 1}: $e');
       }
     }
-    debugPrint('[signUp] Falha após 3 tentativas: $lastError');
+    if (kDebugMode) debugPrint('[signUp] Falha ao gravar perfil após 3 tentativas.');
     throw lastError!;
+  }
+
+  Future<void> _descartarCredencialCriada() async {
+    try {
+      await _authDatasource.deleteCurrentUser();
+    } catch (_) {
+      // Se a remoção falhar, ao menos encerra a sessão da conta incompleta.
+    }
+    await _authDatasource.signOut();
+  }
+
+  /// Contas desativadas (`isActive == false`) não iniciam sessão (RN-14):
+  /// encerra a sessão aberta pelo Firebase Auth e informa o motivo.
+  Future<UserModel> _exigirContaAtiva(UserModel user) async {
+    if (user.isActive) return user;
+    await _authDatasource.signOut();
+    throw FirebaseAuthFailure(
+      message: 'Esta conta está desativada.',
+      code: 'user-disabled',
+    );
   }
 
   Future<UserModel?> signIn({
@@ -92,14 +116,15 @@ class AuthRepository {
     Object? lastError;
     for (int attempt = 0; attempt < 4; attempt++) {
       if (attempt > 0) await Future.delayed(Duration(seconds: attempt));
+      UserModel? user;
       try {
-        final user = await _firestoreDatasource.getUser(firebaseUser.uid);
-        if (user != null) return user;
-        // Documento não encontrado — aguarda próxima tentativa
+        user = await _firestoreDatasource.getUser(firebaseUser.uid);
       } catch (e) {
         lastError = e;
-        // Erro transitório — tenta novamente
+        continue; // Erro transitório — tenta novamente
       }
+      if (user != null) return _exigirContaAtiva(user);
+      // Documento não encontrado — aguarda próxima tentativa
     }
 
     if (lastError != null) throw lastError;
@@ -133,7 +158,7 @@ class AuthRepository {
         await _firestoreDatasource.createUser(newUser);
         user = newUser;
       }
-      return user;
+      return await _exigirContaAtiva(user);
     } catch (e) {
       rethrow;
     }

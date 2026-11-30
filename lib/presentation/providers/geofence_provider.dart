@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -58,11 +60,37 @@ final latestGeofenceEventProvider = StateProvider<GeofenceEvent?>((ref) => null)
 // Contagem de pendentes offline
 // ---------------------------------------------------------------------------
 
-/// Stream com o número de pontos ainda não sincronizados.
-/// Útil para exibir um badge ou indicador no UI.
+/// Stream com o número de pontos ainda não sincronizados (fila do
+/// [OfflineSyncService] + fila SQLite do rastreamento).
+///
+/// A fila SQLite é gravada pelo isolate de background, que não emite eventos
+/// para este isolate; por isso a contagem também é reconsultada a cada
+/// [_intervaloPendentes] (DEF-04).
+const Duration _intervaloPendentes = Duration(seconds: 5);
+
 final offlinePendingCountProvider = StreamProvider<int>((ref) {
   final service = ref.watch(offlineSyncServiceProvider);
-  return service.pendingCount;
+  final controller = StreamController<int>();
+  int? ultimo;
+
+  void publicar(int valor) {
+    if (valor == ultimo || controller.isClosed) return;
+    ultimo = valor;
+    controller.add(valor);
+  }
+
+  Future<void> consultar() async => publicar(await service.getPendingCount());
+
+  final sub = service.pendingCount.listen(publicar);
+  final timer = Timer.periodic(_intervaloPendentes, (_) => consultar());
+  consultar();
+
+  ref.onDispose(() {
+    sub.cancel();
+    timer.cancel();
+    controller.close();
+  });
+  return controller.stream;
 });
 
 /// Mantém a embarcação acompanhada mesmo quando o processo do app é recriado.

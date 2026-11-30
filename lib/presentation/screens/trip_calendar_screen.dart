@@ -461,6 +461,7 @@ class _AddTripFormState extends ConsumerState<_AddTripForm> {
   final _seatsCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
   DateTime? _departureDate;
+  DateTime? _arrivalDate;
   bool _saving = false;
 
   @override
@@ -479,32 +480,51 @@ class _AddTripFormState extends ConsumerState<_AddTripForm> {
     super.dispose();
   }
 
-  Future<void> _pickDate() async {
+  Future<DateTime?> _pickDateTime({DateTime? initial, DateTime? first}) async {
     final now = DateTime.now();
+    final inicio = first ?? now;
     final picked = await showDatePicker(
       context: context,
-      initialDate: now,
-      firstDate: now,
+      initialDate: initial != null && initial.isAfter(inicio) ? initial : inicio,
+      firstDate: DateTime(inicio.year, inicio.month, inicio.day),
       lastDate: now.add(const Duration(days: 365)),
     );
-    if (picked == null || !mounted) return;
+    if (picked == null || !mounted) return null;
     final time = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay.now(),
+      initialTime: TimeOfDay.fromDateTime(initial ?? now),
     );
-    if (!mounted) return;
-    setState(() {
-      _departureDate = time == null
-          ? picked
-          : DateTime(
-              picked.year, picked.month, picked.day, time.hour, time.minute);
-    });
+    if (!mounted) return null;
+    return time == null
+        ? picked
+        : DateTime(
+            picked.year, picked.month, picked.day, time.hour, time.minute);
+  }
+
+  Future<void> _pickDate() async {
+    final escolhida = await _pickDateTime(initial: _departureDate);
+    if (escolhida == null) return;
+    setState(() => _departureDate = escolhida);
+  }
+
+  Future<void> _pickArrival() async {
+    final escolhida = await _pickDateTime(
+      initial: _arrivalDate ?? _departureDate,
+      first: _departureDate,
+    );
+    if (escolhida == null) return;
+    setState(() => _arrivalDate = escolhida);
   }
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     if (_departureDate == null) {
       context.showErrorSnackBar('Selecione data e horário de partida.');
+      return;
+    }
+    if (_arrivalDate != null && !_arrivalDate!.isAfter(_departureDate!)) {
+      context.showErrorSnackBar(
+          'A chegada estimada deve ser posterior à partida.');
       return;
     }
     if (_selectedBoat == null) {
@@ -539,6 +559,7 @@ class _AddTripFormState extends ConsumerState<_AddTripForm> {
         arrivalPoint: _arrivalCtrl.text.trim(),
         stops: stops,
         departureDateMs: _departureDate!.millisecondsSinceEpoch,
+        estimatedArrivalMs: _arrivalDate?.millisecondsSinceEpoch,
         availableSeats: int.tryParse(_seatsCtrl.text.trim()),
         notes: _notesCtrl.text.trim(),
         createdAt: 0,
@@ -622,12 +643,31 @@ class _AddTripFormState extends ConsumerState<_AddTripForm> {
                 ),
                 onTap: _pickDate,
               ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.flag_outlined),
+                title: Text(
+                  _arrivalDate == null
+                      ? 'Chegada estimada (opcional)'
+                      : 'Chegada estimada: ${dateFmt.format(_arrivalDate!)}',
+                ),
+                onTap: _pickArrival,
+              ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _seatsCtrl,
                 decoration:
                     const InputDecoration(labelText: 'Vagas disponíveis'),
                 keyboardType: TextInputType.number,
+                validator: (v) {
+                  final texto = v?.trim() ?? '';
+                  if (texto.isEmpty) return null; // campo opcional
+                  final vagas = int.tryParse(texto);
+                  if (vagas == null || vagas < 0) {
+                    return 'Informe um número inteiro de vagas (0 ou mais)';
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 12),
               TextFormField(

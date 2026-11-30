@@ -9,12 +9,14 @@ import 'config/theme.dart';
 import 'core/services/background_tracking_service.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/offline_sync_service.dart';
+import 'core/utils/release_logging.dart';
 import 'data/datasources/firestore_datasource.dart';
 import 'data/datasources/local_database.dart';
 import 'data/models/location_model.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  silenciarLogsEmRelease();
 
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,

@@ -5,6 +5,8 @@ class FirestorePaths {
   
   // Coleções dentro do documento raiz
   static const String usersCollection = '$rootDocument/$amazontrackdataDoc/users';
+  /// Índice de unicidade de CPF: um documento por CPF (11 dígitos) → {uid}.
+  static const String cpfsCollection = '$rootDocument/$amazontrackdataDoc/cpfs';
   static const String boatsCollection = '$rootDocument/$amazontrackdataDoc/boats';
   static const String routesCollection = '$rootDocument/$amazontrackdataDoc/routes';
   static const String stopsCollection = '$rootDocument/$amazontrackdataDoc/stops';

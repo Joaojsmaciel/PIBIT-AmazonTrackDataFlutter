@@ -14,8 +14,10 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
+import 'package:amazon_track_data/core/utils/formatters.dart';
 import 'package:amazon_track_data/core/constants/firestore_paths.dart';
 import 'package:amazon_track_data/core/utils/kalman_filter.dart';
+import 'package:amazon_track_data/core/utils/release_logging.dart';
 import 'package:amazon_track_data/data/models/active_tracking_session.dart';
 import 'package:amazon_track_data/data/models/location_model.dart';
 import 'package:amazon_track_data/data/models/port_model.dart';
@@ -208,6 +210,7 @@ Future<bool> _onIosBackground(ServiceInstance service) async {
 @pragma('vm:entry-point')
 void _onStart(ServiceInstance service) async {
   DartPluginRegistrant.ensureInitialized();
+  silenciarLogsEmRelease();
 
   // ── ForegroundService: notificação aparece imediatamente ─────────────────
   if (service is AndroidServiceInstance) {
@@ -271,6 +274,14 @@ void _onStart(ServiceInstance service) async {
       locationSettings: locationSettings,
     ).listen((pos) async {
       if (!active) return;
+
+      // Leitura inválida (RD-02, RD-04) não entra no filtro, na fila nem na
+      // posição ao vivo.
+      if (!LocationModel.isValidReading(
+          pos.latitude, pos.longitude, pos.accuracy)) {
+        debugPrint('[BG] Leitura GPS inválida descartada.');
+        return;
+      }
 
       final smoothedSpeed = kalman.update(pos.speed);
       final ts = pos.timestamp.millisecondsSinceEpoch;
@@ -410,6 +421,7 @@ Future<Database> _openDatabase() async {
 }
 
 Future<void> _insertLocation(Database db, LocationModel location) async {
+  if (!location.isValid) return;
   try {
     final id = '${location.userId}_${location.timestamp}';
     await db.insert(
@@ -531,7 +543,7 @@ _NotifContent _buildNotificationContent({
   required double smoothedSpeedMps,
 }) {
   final speedKmh = smoothedSpeedMps * 3.6;
-  final speedStr = '${speedKmh.toStringAsFixed(1)} km/h';
+  final speedStr = '${formatDecimal(speedKmh, 1)} km/h';
 
   // Verifica qual porto está na zona de aproximação
   PortModel? nearest;
