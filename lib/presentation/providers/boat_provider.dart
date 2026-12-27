@@ -142,9 +142,10 @@ class ActiveTripInfo {
 final _activeTripMetaProvider = FutureProvider.family<
     Map<String, dynamic>?,
     ({String userId, String tripId})>((ref, params) async {
+  // Lê só a viagem em andamento: as regras não deixam listar as viagens de
+  // outro barqueiro.
   final locationRepo = ref.read(locationRepositoryProvider);
-  final allMeta = await locationRepo.getTripMetaForUser(params.userId);
-  return allMeta[params.tripId];
+  return locationRepo.getTripMeta(params.userId, params.tripId);
 });
 
 final _routeCatalogProvider = FutureProvider<List<RouteModel>>((ref) {

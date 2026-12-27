@@ -49,11 +49,11 @@ O build release exige a chave de assinatura. Sem ela o build falha de propósito
 ## Testes
 
 ```powershell
-flutter test                         # unidade, widget e inspeção (234 testes)
+flutter test                         # unidade, widget e inspeção (241 testes)
 
 cd test/firebase_rules               # regras do Firebase no emulador (Node 20+ e JDK 21)
 npm install
-npm test
+npm test                             # 55 testes
 ```
 
 Reteste em aparelho: veja o cabeçalho de [integration_test/reteste_v3_test.dart](integration_test/reteste_v3_test.dart). Ele usa o Firebase real e exige `--dart-define=QA_SENHA=<senha>`.
@@ -66,7 +66,7 @@ As regras ficam em `docs/FIRESTORE_RULES.txt` e `docs/STORAGE_RULES.txt`, e o `f
 firebase deploy --only firestore:rules,storage
 ```
 
-Teste as mudanças com `test/firebase_rules` antes de publicar.
+Teste as mudanças com `test/firebase_rules` antes de publicar. Quando uma mudança de regra exige ajuste no app (como a consulta de posições ao vivo filtrada por barqueiro), distribua o app atualizado antes de publicar as regras.
 
 ## Branches e CI
 

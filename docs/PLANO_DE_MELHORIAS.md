@@ -54,6 +54,12 @@
 
 ### Fase 1 — Segurança e privacidade (bloqueia a próxima distribuição)
 
+**Situação em 27/12/2026:** D1 decidida (opção a: cada usuário vê só o próprio histórico; posição ao vivo, pontos e metadados da viagem em andamento visíveis a autenticados só para barqueiros em viagem). Regras corrigidas em `docs/` na branch `fix/regras-firebase`, **ainda não publicadas**: localização conforme D1, índice de CPF sem descoberta do dono e com uma reserva por perfil, `tripSummaries` só do dono, conversas com participantes fixos pelo `chatId` e mensagens imutáveis, Storage sem SVG. O app passou a filtrar `userType == 'barqueiro'` nas posições ao vivo, a ler só os metadados da viagem ativa no ETA e a tratar acesso negado no índice como CPF em uso. `rules.test.mjs`: 55 testes (28 novos; 14 reprovavam nas regras anteriores). Posição ativa só com embarcação do próprio usuário (impede falsificar um barco no mapa; 1 leitura extra por atualização). Faltam a validação de tipos e tamanhos, `isActive` nas demais coleções, App Check, LGPD e a publicação (D7).
+
+**Ordem de publicação:** distribuir primeiro o app com estes ajustes e só depois publicar as regras. Com as regras novas, versões antigas do app ficam com o mapa vazio (consulta de posições sem o filtro de barqueiro), não carregam o card da viagem ativa e, no cadastro com CPF já usado, mostram erro genérico e deixam uma conta órfã no Auth.
+
+Riscos residuais das regras: (a) uma posição que ficou `active: true` (app encerrado sem parar a viagem) mantém pública a viagem até a próxima atualização; o corte de 60 s é só no cliente; (b) num chat, o participante ainda pode sobrescrever por merge o nome exibido do outro e a última mensagem, sem efeito de acesso; (c) pontos de uma viagem encerrada que sincronizam atrasados geram acesso negado no listener de quem acompanhava, sem efeito visível.
+
 | Item | Onde | Esforço |
 | --- | --- | --- |
 | **Regras de localização** conforme D1: histórico (`tracks`, `tripMeta`) só para o dono ou vínculo; `livePositions` só de barqueiro ativo e sem nome de passageiro. ✔ hoje `allow read: if signedIn()` | `docs/FIRESTORE_RULES.txt:80-90` | G |

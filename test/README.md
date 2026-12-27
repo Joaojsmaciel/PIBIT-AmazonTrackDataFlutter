@@ -9,7 +9,7 @@ Cada teste é nomeado com o identificador do caso (`CT-xxx-nn`).
 | `unit/` | Validadores, modelos, geofencing, SQLite, repositórios e sincronização offline | 105 |
 | `widget/` | Telas de login, cadastro e embarcação; diretrizes de acessibilidade | 16 |
 | `static/` | Inspeção de código e configuração (logs, segredos, assinatura, TLS, regras, web) | 8 |
-| `firebase_rules/` | Regras Firestore/Storage no Firebase Emulator (vigentes de `docs/`; `RULES=proposta` avalia a proposta da v2.0, mantida como registro) | 27 |
+| `firebase_rules/` | Regras Firestore/Storage no Firebase Emulator (vigentes de `docs/`; `RULES=proposta` avalia a proposta da v2.0, mantida como registro e que reprova os casos novos) | 55 |
 | `helpers/` | Ambiente de host (`test_env.dart`) e dublês de Firebase/GPS (`fakes.dart`) | — |
 
 ## Pré-requisitos
@@ -37,4 +37,4 @@ O relatório do Trabalho 3 (RRT-ATD-001), com os resultados registrados da execu
 ## Observações
 
 - No Windows, `flutter analyze` falha em caminhos com acentos (Dart 3.13). Use uma unidade temporária: `subst T: <repositório>` e analise `T:\<nome curto da pasta>\...`.
-- Na versão 1.0.0+1 (v2.0 do relatório) havia 23 falhas em Flutter e 8 nas regras, todas ligadas a DEF-01 a DEF-18. Com as correções da branch `fix/aceite-v1.1` (v3.0), a suíte inteira é aprovada: 234 testes Flutter e 27 de regras.
+- Na versão 1.0.0+1 (v2.0 do relatório) havia 23 falhas em Flutter e 8 nas regras, todas ligadas a DEF-01 a DEF-18. Com as correções da branch `fix/aceite-v1.1` (v3.0), a suíte inteira é aprovada: 234 testes Flutter e 27 de regras. Depois da Fase 3 (troca de conta) e da Fase 1 (regras de localização, CPF, conversas e resumos), são 241 testes Flutter e 55 de regras.
