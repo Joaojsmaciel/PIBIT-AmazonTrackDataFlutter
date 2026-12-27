@@ -1,0 +1,1 @@
+{"name":"atd-gerar-documentos","private":true,"type":"module","dependencies":{"docx":"^9.15.2","marked":"^15.0.12"}}
