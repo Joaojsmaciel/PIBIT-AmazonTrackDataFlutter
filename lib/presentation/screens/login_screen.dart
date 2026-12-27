@@ -32,12 +32,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
     try {
-      final user = await ref.read(signInProvider((
-        email: _emailController.text.trim(),
-        password: _passwordController.text,
-      )).future);
-      // Armazena em cache para uso offline
-      if (user != null) ref.read(userSessionProvider.notifier).state = user;
+      // O controller também guarda o usuário em cache para uso offline.
+      final user = await ref.read(authControllerProvider).signIn(
+            email: _emailController.text.trim(),
+            password: _passwordController.text,
+          );
       if (mounted) {
         if (user?.userType == UserType.passageiro) {
           context.go('/passenger-home');
@@ -55,8 +54,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _signInWithGoogle() async {
     setState(() => _isLoading = true);
     try {
-      final user = await ref.read(signInWithGoogleProvider.future);
-      if (user != null) ref.read(userSessionProvider.notifier).state = user;
+      final user = await ref.read(authControllerProvider).signInWithGoogle();
       if (mounted) {
         if (user?.userType == UserType.passageiro) {
           context.go('/passenger-home');

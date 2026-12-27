@@ -1011,9 +1011,7 @@ class _ProfileTab extends ConsumerWidget {
                 await ref
                     .read(watchedBoatIdProvider.notifier)
                     .setWatchedBoat(null);
-                await ref.read(signOutProvider.future);
-                ref.read(userSessionProvider.notifier).state = null;
-                ref.invalidate(currentUserProvider);
+                await ref.read(authControllerProvider).signOut();
                 await Future.delayed(const Duration(milliseconds: 500));
                 if (context.mounted) context.go('/login');
               } catch (e) {

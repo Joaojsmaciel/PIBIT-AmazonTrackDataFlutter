@@ -136,8 +136,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     setState(() => _isLoading = true);
     try {
       final user = await ref
-          .read(signInWithGoogleWithTypeProvider(selectedType).future);
-      if (user != null) ref.read(userSessionProvider.notifier).state = user;
+          .read(authControllerProvider)
+          .signInWithGoogle(userType: selectedType);
       if (mounted) {
         if (user?.userType == UserType.passageiro) {
           context.go('/passenger-home');

@@ -135,6 +135,11 @@ class AuthRepository {
     return _authDatasource.authStateChanges.map((user) => user != null);
   }
 
+  /// uid da sessão, emitido a cada login, logout ou troca de conta.
+  Stream<String?> get authUidChanges {
+    return _authDatasource.authStateChanges.map((user) => user?.uid);
+  }
+
   String? getCurrentUserId() {
     return _authDatasource.getCurrentUserId();
   }

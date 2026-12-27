@@ -139,12 +139,10 @@ class ProfileScreen extends ConsumerWidget {
             onPressed: () async {
               Navigator.pop(dialogContext);
               try {
-                await ref.read(signOutProvider.future);
-                // Limpa o cache do usuário para que o próximo login não
-                // mostre dados do usuário anterior.
-                ref.read(userSessionProvider.notifier).state = null;
-                ref.invalidate(currentUserProvider);
-                
+                // Encerra a viagem em andamento e limpa o cache do usuário,
+                // para que o próximo login não mostre dados do anterior.
+                await ref.read(authControllerProvider).signOut();
+
                 await Future.delayed(const Duration(milliseconds: 500));
                 
                 if (context.mounted) {

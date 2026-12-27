@@ -87,6 +87,10 @@ Esta é a parte que vale reescrever: hoje existem duas filas offline (SQLite no 
 
 ### Fase 3 — Estado e autenticação
 
+**Situação em 27/12/2026:** troca de conta corrigida na branch `fix/troca-de-conta`: `AuthController` no lugar dos `FutureProvider` de login, logout e Google; uid derivado do stream do Firebase Auth (`currentUserIdProvider`, `watchedBoatIdProvider`, `trackedUsersProvider`); cache da sessão descartado quando entra outra conta; logout encerra a viagem em andamento (item da Fase 1). Faltam os provedores de comando de iniciar viagem (`startTrackingProvider`) e de envio de mensagem (`sendChatMessageProvider`, que não reenvia o mesmo texto na mesma conversa) e os demais itens abaixo.
+
+Riscos residuais da correção: (a) o caminho real do logout com o serviço em segundo plano (decisão entre `isTrackingProvider` e `isRunning()`, timeout de 3 s) não tem teste no host e precisa ser conferido em aparelho; (b) no logout sem internet, a marcação de "inativo" da posição ao vivo fica na fila do Firestore e pode ser recusada depois que a conta sai — o efeito é limitado porque posições antigas são filtradas pela janela de recência; (c) a fila SQLite ainda não filtra `userId` (Fase 2).
+
 | Item | Onde | Esforço |
 | --- | --- | --- |
 | Trocar os `FutureProvider` de login, logout e Google por métodos de um `Notifier`; o mesmo para iniciar/parar viagem e CRUDs. ✔ | `presentation/providers/auth_provider.dart:43-62` | M |

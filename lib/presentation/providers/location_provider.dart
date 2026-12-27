@@ -64,8 +64,8 @@ void _addToTrail(Ref ref, double lat, double lon) {
 /// O próprio usuário é filtrado; apenas entradas com tripId preenchido aparecem.
 final trackedUsersProvider = StreamProvider<List<TrackedUserModel>>((ref) {
   final locationRepo = ref.watch(locationRepositoryProvider);
-  final authRepo = ref.read(authRepositoryProvider);
-  final currentUserId = authRepo.getCurrentUserId();
+  // watch: com outra conta, o filtro passa a excluir o novo usuário.
+  final currentUserId = ref.watch(currentUserIdProvider);
 
   return locationRepo
       .getLivePositionsStream()
@@ -260,7 +260,17 @@ final startTrackingProvider =
 // Para rastreamento
 // ---------------------------------------------------------------------------
 
-final stopTrackingWithResetProvider = FutureProvider.autoDispose<void>((ref) async {
+final stopTrackingWithResetProvider =
+    FutureProvider.autoDispose<void>((ref) => stopActiveTracking(ref));
+
+/// Encerra o ForegroundService e limpa o estado local da viagem.
+///
+/// Com [inactiveTimeout], a espera pela gravação de "inativo" no Firestore é
+/// limitada e falhas são apenas registradas: usado no logout, que não pode
+/// travar sem internet nem deixar de sair. Sem ele, o erro é propagado.
+/// Os pontos pendentes na fila SQLite não são apagados.
+Future<void> stopActiveTracking(Ref ref, {Duration? inactiveTimeout}) async {
+  final userId = ref.read(authRepositoryProvider).getCurrentUserId();
   await BackgroundTrackingService.stopTracking();
   await NotificationService().cancelPersistentTracking();
   ref.read(geofenceServiceProvider).resetStatus();
@@ -269,11 +279,34 @@ final stopTrackingWithResetProvider = FutureProvider.autoDispose<void>((ref) asy
   ref.read(selectedBoatForTrackingProvider.notifier).state = null;
   ref.read(liveLocationProvider.notifier).state = null;
   ref.read(liveTrailProvider.notifier).state = const [];
+  if (userId == null) return;
   // Marca posição ao vivo como inativa no Firestore
-  final userId = ref.read(authRepositoryProvider).getCurrentUserId();
-  if (userId != null) {
-    await ref.read(locationRepositoryProvider).setLivePositionInactive(userId);
+  final inativo =
+      ref.read(locationRepositoryProvider).setLivePositionInactive(userId);
+  if (inactiveTimeout == null) {
+    await inativo;
+    return;
   }
+  try {
+    await inativo.timeout(inactiveTimeout);
+  } catch (e) {
+    debugPrint('[tracking] posição ao vivo não marcada como inativa: $e');
+  }
+}
+
+/// Encerra a viagem em andamento antes do logout, se houver uma.
+/// Substituível nos testes, que não têm o ForegroundService.
+final logoutTrackingStopperProvider = Provider<Future<void> Function()>((ref) {
+  return () async {
+    var ativo = ref.read(isTrackingProvider);
+    if (!ativo) {
+      try {
+        ativo = await BackgroundTrackingService.isRunning();
+      } catch (_) {}
+    }
+    if (!ativo) return;
+    await stopActiveTracking(ref, inactiveTimeout: const Duration(seconds: 3));
+  };
 });
 
 final stopTrackingProvider = FutureProvider.autoDispose<void>((ref) async {
