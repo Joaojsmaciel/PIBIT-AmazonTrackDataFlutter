@@ -65,17 +65,17 @@ Riscos residuais das regras: (a) uma posição que ficou `active: true` (app enc
 | **Regras de localização** conforme D1: histórico (`tracks`, `tripMeta`) só para o dono ou vínculo; `livePositions` só de barqueiro ativo e sem nome de passageiro. ✔ hoje `allow read: if signedIn()` | `docs/FIRESTORE_RULES.txt:80-90` | G |
 | **Índice de CPF:** `get` só para o próprio dono (`resource.data.uid == request.auth.uid`); a unicidade passa a ser verificada no servidor (Cloud Function) ou por `create` falhando quando o documento já existe. Impedir reservar vários CPFs. ✔ | `docs/FIRESTORE_RULES.txt:50-57` | M |
 | `tripSummaries`: separar `create`/`update` e exigir `resource.data.userId == auth.uid` no update. ✔ | `docs/FIRESTORE_RULES.txt:118-122` | P |
-| Chats: validar `participants` contra o `chatId`; mensagem alheia só pode mudar o status de leitura. | `docs/FIRESTORE_RULES.txt:101-115` | P/M |
+| Chats: validar `participants` contra o `chatId`; mensagem alheia só pode mudar o status de leitura. ✔ | `docs/FIRESTORE_RULES.txt:101-115` | P/M |
 | Validação de tipos e tamanhos nas coleções (users, boats, routes, chats, tracks); `isActive` também nas gravações das demais coleções. | regras | M |
-| Storage: restringir tipos (sem SVG) e avaliar fotos legíveis só por autenticados com vínculo. | `docs/STORAGE_RULES.txt` | P |
+| Storage: restringir tipos (sem SVG) ✔ e avaliar fotos legíveis só por autenticados com vínculo. | `docs/STORAGE_RULES.txt` | P |
 | Ampliar `test/firebase_rules/rules.test.mjs` com os casos acima antes de mudar as regras. | testes | M |
 | **Logout encerra o rastreamento** e limpa filas e preferências do usuário anterior. ✔ | `profile_screen.dart`, `map_screen.dart:320`, `passenger_home_screen.dart` | P |
-| `android:allowBackup="false"` (o SQLite com trajetos vai para o backup do Google). | `AndroidManifest.xml` | P |
+| `android:allowBackup="false"` (o SQLite com trajetos vai para o backup do Google). ✔ também `dataExtractionRules` (Android 12+: backup e transferência entre aparelhos) | `AndroidManifest.xml` | P |
 | Revisar permissões: `ACCESS_BACKGROUND_LOCATION` (há foreground service), `RECEIVE_BOOT_COMPLETED` e armazenamento legado sem uso. | `AndroidManifest.xml` | P/M |
 | App Check, verificação de e-mail nas regras (`email_verified`) e restrição das API keys no console. | Firebase / app | M |
 | LGPD (D5): aviso e consentimento antes do primeiro rastreamento; política de privacidade no app e no site; exclusão de conta em cascata; TTL nos trajetos. | app, site, Firebase | G |
-| DEF-19: mascarar o CPF no perfil. Não registrar nome do usuário em logs (`location_provider.dart:208`). | telas, providers | P |
-| iOS: incluir `NSCameraUsageDescription` e `NSPhotoLibraryUsageDescription` (a foto do barco derruba o app sem elas). | `ios/Runner/Info.plist` | P |
+| DEF-19: mascarar o CPF no perfil. Não registrar nome do usuário em logs (`location_provider.dart:208`). ✔ | telas, providers | P |
+| iOS: incluir `NSCameraUsageDescription` e `NSPhotoLibraryUsageDescription` (a foto do barco derruba o app sem elas). ✔ só a galeria: o app não usa a câmera; o teste estático exige a chave da câmera se ela passar a ser usada | `ios/Runner/Info.plist` | P |
 | Publicar regras e preencher o índice de CPFs (D7), depois de testar no emulador e num aparelho. | produção | P |
 
 ### Fase 2 — Rastreamento e sincronização (refazer)
@@ -93,7 +93,7 @@ Esta é a parte que vale reescrever: hoje existem duas filas offline (SQLite no 
 
 ### Fase 3 — Estado e autenticação
 
-**Situação em 27/12/2026:** troca de conta corrigida na branch `fix/troca-de-conta`: `AuthController` no lugar dos `FutureProvider` de login, logout e Google; uid derivado do stream do Firebase Auth (`currentUserIdProvider`, `watchedBoatIdProvider`, `trackedUsersProvider`); cache da sessão descartado quando entra outra conta; logout encerra a viagem em andamento (item da Fase 1). Faltam os provedores de comando de iniciar viagem (`startTrackingProvider`) e de envio de mensagem (`sendChatMessageProvider`, que não reenvia o mesmo texto na mesma conversa) e os demais itens abaixo.
+**Situação em 27/12/2026:** troca de conta corrigida na branch `fix/troca-de-conta`: `AuthController` no lugar dos `FutureProvider` de login, logout e Google; uid derivado do stream do Firebase Auth (`currentUserIdProvider`, `watchedBoatIdProvider`, `trackedUsersProvider`); cache da sessão descartado quando entra outra conta; logout encerra a viagem em andamento (item da Fase 1). Na branch `fix/pacote-seguranca-estado`: iniciar viagem e enviar mensagem viraram métodos (`TrackingController.start`, `ChatController.send`); a mesma mensagem pode ser enviada de novo, uma falha não fica guardada e um segundo início com viagem em andamento é recusado. Trilha da tela de detalhe por barco e calendário sem `setState` de fora nem `context` após `await`. Ainda são `FutureProvider.family` os comandos de CRUD (`createBoatProvider`, `updateBoatProvider`, `deleteBoatProvider`, `createRouteProvider`, `createScheduledTripProvider`, `cancelScheduledTripProvider`, `updateUserProvider`): repetir os mesmos dados, inclusive depois de uma falha sem internet, devolve o resultado guardado sem gravar.
 
 Riscos residuais da correção: (a) o caminho real do logout com o serviço em segundo plano (decisão entre `isTrackingProvider` e `isRunning()`, timeout de 3 s) não tem teste no host e precisa ser conferido em aparelho; (b) no logout sem internet, a marcação de "inativo" da posição ao vivo fica na fila do Firestore e pode ser recusada depois que a conta sai — o efeito é limitado porque posições antigas são filtradas pela janela de recência; (c) a fila SQLite ainda não filtra `userId` (Fase 2).
 
@@ -101,8 +101,8 @@ Riscos residuais da correção: (a) o caminho real do logout com o serviço em s
 | --- | --- | --- |
 | Trocar os `FutureProvider` de login, logout e Google por métodos de um `Notifier`; o mesmo para iniciar/parar viagem e CRUDs. ✔ | `presentation/providers/auth_provider.dart:43-62` | M |
 | Derivar o uid de um stream de autenticação, para que barcos, inbox e histórico reajam à troca de conta. | `auth_provider.dart:21`, `geofence_provider.dart:132`, `location_provider.dart:68` | P |
-| `trip_live_detail_screen` mostra a trilha do barco seguido, não a de `widget.boatId`: usar provider por barco. | `trip_live_detail_screen.dart:47` | P |
-| `context` usado após `await` sem `mounted`; `setState` fora de `State`. | `trip_calendar_screen.dart:112,128,542` | P |
+| `trip_live_detail_screen` mostra a trilha do barco seguido, não a de `widget.boatId`: usar provider por barco. ✔ | `trip_live_detail_screen.dart:47` | P |
+| `context` usado após `await` sem `mounted`; `setState` fora de `State`. ✔ | `trip_calendar_screen.dart:112,128,542` | P |
 
 ### Fase 4 — Release e distribuição
 
@@ -118,7 +118,7 @@ Riscos residuais da correção: (a) o caminho real do logout com o serviço em s
 
 | Item | Onde | Esforço |
 | --- | --- | --- |
-| Job de regras do Firebase no CI (Node 20 + JDK 21, `npm ci && npm test`). | `ci.yml` | P |
+| Job de regras do Firebase no CI (Node 20 + JDK 21, `npm ci && npm test`). ✔ Node 22; o job `release` depende dele | `ci.yml` | P |
 | `flutter analyze` sem `--no-fatal-warnings`, `dart format --set-exit-if-changed`, Flutter com versão fixa, cache do Gradle, APK debug compilado em todo PR, lcov publicado. | `ci.yml` | M |
 | Cobertura dos módulos críticos: `firestore_datasource` (0 %), `background_tracking_service` (0 %), `location_provider` (0 %), router e guards; depois telas do passageiro e chat. Meta inicial: 70 % em `data/` e `core/services/`. | `test/` | G |
 | Testes de integração contra os emuladores do Firebase (Auth, Firestore, Storage) em vez do projeto real, com seção `emulators` no `firebase.json`. | `integration_test/`, `firebase.json` | M |

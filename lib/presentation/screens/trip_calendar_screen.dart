@@ -24,17 +24,19 @@ class _TripCalendarScreenState extends ConsumerState<TripCalendarScreen> {
   @override
   Widget build(BuildContext context) {
     if (widget.isBarqueiro) {
-      return _BarqueiroCalendarView(this);
+      return const _BarqueiroCalendarView();
     }
-    return _PassengerCalendarView(this);
+    return _PassengerCalendarView(
+      filterRoute: _filterRoute,
+      onFilterChanged: (r) => setState(() => _filterRoute = r),
+    );
   }
 }
 
 // ─── Vista Barqueiro ──────────────────────────────────────────────────────────
 
 class _BarqueiroCalendarView extends ConsumerWidget {
-  final _TripCalendarScreenState state;
-  const _BarqueiroCalendarView(this.state);
+  const _BarqueiroCalendarView();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -94,8 +96,12 @@ class _BarqueiroCalendarView extends ConsumerWidget {
 // ─── Vista Passageiro ─────────────────────────────────────────────────────────
 
 class _PassengerCalendarView extends ConsumerWidget {
-  final _TripCalendarScreenState state;
-  const _PassengerCalendarView(this.state);
+  final String? filterRoute;
+  final ValueChanged<String?> onFilterChanged;
+  const _PassengerCalendarView({
+    required this.filterRoute,
+    required this.onFilterChanged,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -105,11 +111,11 @@ class _PassengerCalendarView extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Próximas Viagens'),
         actions: [
-          if (state._filterRoute != null)
+          if (filterRoute != null)
             IconButton(
               icon: const Icon(Icons.filter_alt_off),
               tooltip: 'Limpar filtro',
-              onPressed: () => state.setState(() => state._filterRoute = null),
+              onPressed: () => onFilterChanged(null),
             ),
         ],
       ),
@@ -123,9 +129,9 @@ class _PassengerCalendarView extends ConsumerWidget {
               if (routes.isEmpty) return const SizedBox.shrink();
               return _RouteFilterChips(
                 routes: routes,
-                selected: state._filterRoute,
+                selected: filterRoute,
                 onSelected: (r) =>
-                    state.setState(() => state._filterRoute = r),
+                    onFilterChanged(r),
               );
             },
           ),
@@ -135,18 +141,18 @@ class _PassengerCalendarView extends ConsumerWidget {
                   const Center(child: CircularProgressIndicator()),
               error: (e, _) => Center(child: Text('Erro: $e')),
               data: (trips) {
-                final filtered = state._filterRoute == null
+                final filtered = filterRoute == null
                     ? trips
                     : trips
                         .where((t) =>
                             '${t.departurePoint} → ${t.arrivalPoint}' ==
-                            state._filterRoute)
+                            filterRoute)
                         .toList();
 
                 if (filtered.isEmpty) {
                   return _EmptyCalendar(
                     message: 'Nenhuma viagem disponível.',
-                    subtitle: state._filterRoute != null
+                    subtitle: filterRoute != null
                         ? 'Tente remover o filtro de rota.'
                         : 'Verifique mais tarde.',
                   );
@@ -537,6 +543,7 @@ class _AddTripFormState extends ConsumerState<_AddTripForm> {
       // Tenta cache primeiro; aguarda Firestore se necessário
       var currentUser = ref.read(userSessionProvider);
       currentUser ??= await ref.read(currentUserProvider.future);
+      if (!mounted) return;
 
       if (currentUser == null) {
         context.showErrorSnackBar('Usuário não autenticado. Faça login novamente.');

@@ -122,4 +122,12 @@ class Validators {
     if (clean.length != 11) return cpf;
     return '${clean.substring(0, 3)}.${clean.substring(3, 6)}.${clean.substring(6, 9)}-${clean.substring(9, 11)}';
   }
+
+  /// CPF para exibição: só os dígitos do meio aparecem (***.456.789-**).
+  /// Valor com outra quantidade de dígitos não é mostrado.
+  static String maskCPF(String cpf) {
+    final clean = cpf.replaceAll(RegExp(r'\D'), '');
+    if (clean.length != 11) return '***.***.***-**';
+    return '***.${clean.substring(3, 6)}.${clean.substring(6, 9)}-**';
+  }
 }

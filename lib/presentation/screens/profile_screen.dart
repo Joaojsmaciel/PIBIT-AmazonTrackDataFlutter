@@ -83,9 +83,9 @@ class ProfileScreen extends ConsumerWidget {
                           style: TextStyle(fontSize: 12, color: Colors.grey),
                         ),
                         Text(
-                          user.cpf.length == 11
-                              ? Validators.formatCPF(user.cpf)
-                              : user.cpf.isEmpty ? 'Não informado' : user.cpf,
+                          user.cpf.isEmpty
+                              ? 'Não informado'
+                              : Validators.maskCPF(user.cpf),
                           style: const TextStyle(fontSize: 16),
                         ),
                         const SizedBox(height: 16),

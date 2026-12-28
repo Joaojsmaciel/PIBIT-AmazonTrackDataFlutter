@@ -64,12 +64,14 @@ class _BoatChatScreenState extends ConsumerState<BoatChatScreen> {
     setState(() => _sending = true);
     _textController.clear();
     try {
-      await ref.read(sendChatMessageProvider(
-        (chatId: _chatId, text: text, senderName: senderName),
-      ).future);
+      await ref
+          .read(chatControllerProvider)
+          .send(chatId: _chatId, text: text, senderName: senderName);
       _scrollToBottom();
     } catch (e) {
       if (mounted) {
+        // Devolve o texto ao campo para reenviar, se nada foi digitado depois.
+        if (_textController.text.isEmpty) _textController.text = text;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Erro ao enviar: $e')),
         );

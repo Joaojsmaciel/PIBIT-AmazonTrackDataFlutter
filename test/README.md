@@ -25,7 +25,7 @@ Na raiz do repositório (PowerShell):
 # Flutter (unitários, widget e inspeção) — também roda no CI
 flutter test
 
-# Regras Firebase (fora do CI: exigem Node e JDK)
+# Regras Firebase (Node e JDK 21) — também roda no CI
 cd test/firebase_rules
 npm install
 npm test                           # regras vigentes de docs/*.txt
@@ -37,4 +37,4 @@ O relatório do Trabalho 3 (RRT-ATD-001), com os resultados registrados da execu
 ## Observações
 
 - No Windows, `flutter analyze` falha em caminhos com acentos (Dart 3.13). Use uma unidade temporária: `subst T: <repositório>` e analise `T:\<nome curto da pasta>\...`.
-- Na versão 1.0.0+1 (v2.0 do relatório) havia 23 falhas em Flutter e 8 nas regras, todas ligadas a DEF-01 a DEF-18. Com as correções da branch `fix/aceite-v1.1` (v3.0), a suíte inteira é aprovada: 234 testes Flutter e 27 de regras. Depois da Fase 3 (troca de conta) e da Fase 1 (regras de localização, CPF, conversas e resumos), são 241 testes Flutter e 55 de regras.
+- Na versão 1.0.0+1 (v2.0 do relatório) havia 23 falhas em Flutter e 8 nas regras, todas ligadas a DEF-01 a DEF-18. Com as correções da branch `fix/aceite-v1.1` (v3.0), a suíte inteira é aprovada: 234 testes Flutter e 27 de regras. Depois da Fase 3 (troca de conta) e da Fase 1 (regras de localização, CPF, conversas e resumos), são 241 testes Flutter e 55 de regras. Com o pacote de privacidade e estado (trilha por barco, comandos de viagem e chat, CPF mascarado, backup desligado), são 253 testes Flutter.

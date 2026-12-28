@@ -49,7 +49,7 @@ O build release exige a chave de assinatura. Sem ela o build falha de propósito
 ## Testes
 
 ```powershell
-flutter test                         # unidade, widget e inspeção (241 testes)
+flutter test                         # unidade, widget e inspeção (253 testes)
 
 cd test/firebase_rules               # regras do Firebase no emulador (Node 20+ e JDK 21)
 npm install
@@ -71,7 +71,7 @@ Teste as mudanças com `test/firebase_rules` antes de publicar. Quando uma mudan
 ## Branches e CI
 
 - `main`: versão publicada. `release`: preparação de versão. `develop`: integração. Trabalho em `feature/*`, `fix/*` e `hotfix/*`.
-- O GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) roda análise estática e testes em todo push e PR para `develop`, `release` e `main`; compila o APK em `release` e `main` e cria a tag e a GitHub Release em `main`.
+- O GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) roda análise estática, os testes Flutter e os testes de regras do Firebase (emulador) em todo push e PR para `develop`, `release` e `main`; compila o APK em `release` e `main` e cria a tag e a GitHub Release em `main`.
 - Histórico de mudanças: [CHANGELOG.md](CHANGELOG.md).
 
 ## Documentação e trabalhos

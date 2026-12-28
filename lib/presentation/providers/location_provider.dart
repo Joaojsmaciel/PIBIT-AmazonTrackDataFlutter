@@ -85,33 +85,34 @@ final trackedUsersProvider = StreamProvider<List<TrackedUserModel>>((ref) {
 // Trilha ao vivo da embarcação acompanhada (passageiro)
 // ---------------------------------------------------------------------------
 
-/// Stream da trilha GPS da embarcação que o passageiro está acompanhando.
+/// Stream da trilha GPS da viagem em andamento de uma embarcação.
 /// Retorna lista de [LatLng] ordenada por timestamp — atualizada em tempo real
 /// conforme o barco salva pontos no Firestore.
-final watchedBoatTrailProvider = StreamProvider<List<LatLng>>((ref) {
-  final watchedBoatId = ref.watch(watchedBoatIdProvider);
-  if (watchedBoatId == null) return Stream.value(const []);
-
-  final trackedUsersAsync = ref.watch(trackedUsersProvider);
-  return trackedUsersAsync.when(
-    data: (users) {
-      TrackedUserModel? boat;
-      for (final u in users) {
-        if (u.boatId == watchedBoatId) {
-          boat = u;
-          break;
-        }
+final boatTrailProvider = StreamProvider.autoDispose
+    .family<List<LatLng>, String>((ref, boatId) {
+  // select: só reassina os pontos quando muda o dono ou a viagem do barco,
+  // não a cada nova posição ao vivo.
+  final trip = ref.watch(trackedUsersProvider.select((async) {
+    for (final u in async.valueOrNull ?? const <TrackedUserModel>[]) {
+      if (u.boatId == boatId && u.tripId.isNotEmpty) {
+        return (userId: u.userId, tripId: u.tripId);
       }
-      if (boat == null || boat.tripId.isEmpty) return Stream.value(const []);
+    }
+    return null;
+  }));
+  if (trip == null) return Stream.value(const []);
 
-      final locationRepo = ref.read(locationRepositoryProvider);
-      return locationRepo
-          .getTripPointsStream(boat.userId, boat.tripId)
-          .map((pts) => pts.map((p) => LatLng(p.latitude, p.longitude)).toList());
-    },
-    loading: () => Stream.value(const []),
-    error: (_, __) => Stream.value(const []),
-  );
+  return ref
+      .read(locationRepositoryProvider)
+      .getTripPointsStream(trip.userId, trip.tripId)
+      .map((pts) => pts.map((p) => LatLng(p.latitude, p.longitude)).toList());
+});
+
+/// Trilha da embarcação que o passageiro está acompanhando.
+final watchedBoatTrailProvider = Provider<AsyncValue<List<LatLng>>>((ref) {
+  final watchedBoatId = ref.watch(watchedBoatIdProvider);
+  if (watchedBoatId == null) return const AsyncData([]);
+  return ref.watch(boatTrailProvider(watchedBoatId));
 });
 
 // ---------------------------------------------------------------------------
@@ -160,13 +161,30 @@ final backgroundLocationBridgeProvider =
 // Inicia rastreamento
 // ---------------------------------------------------------------------------
 
+/// Comandos da viagem. Método em vez de FutureProvider.family: o provider
+/// guardava o resultado por parâmetro, e repetir os mesmos parâmetros não
+/// executava de novo.
+class TrackingController {
+  TrackingController(this._ref);
+  final Ref _ref;
+
+  Future<void> start(TripStartParams params) => _startTracking(_ref, params);
+}
+
+final trackingControllerProvider =
+    Provider<TrackingController>(TrackingController.new);
+
 /// Inicia o rastreamento GPS com Store-Carry-and-Forward (DTN).
 ///
 /// O [BackgroundTrackingService] é a fonte única de GPS para evitar pontos
 /// duplicados. Ele continua ativo com a tela apagada, salva no SQLite e
 /// sincroniza com o Firestore quando há internet.
-final startTrackingProvider =
-    FutureProvider.family<void, TripStartParams>((ref, params) async {
+Future<void> _startTracking(Ref ref, TripStartParams params) async {
+  // Uma viagem por vez: um segundo início reiniciaria o serviço com outra trip.
+  if (ref.read(isTrackingProvider)) {
+    throw StateError('Já existe uma viagem em andamento.');
+  }
+
   final boatId = params.boatId;
   final tripId = const Uuid().v4();
 
@@ -204,8 +222,7 @@ final startTrackingProvider =
     throw StateError('Usuário não identificado. Entre novamente e tente.');
   }
 
-  debugPrint(
-      '[tracking] userId=$userId user=${user.fullName} boatId=$boatId tripId=$tripId');
+  debugPrint('[tracking] userId=$userId boatId=$boatId tripId=$tripId');
 
   // Salva metadados da viagem (não depende de internet graças ao offline-first)
   try {
@@ -254,7 +271,7 @@ final startTrackingProvider =
       'Não foi possível iniciar a coleta em segundo plano: $e',
     );
   }
-});
+}
 
 // ---------------------------------------------------------------------------
 // Para rastreamento
