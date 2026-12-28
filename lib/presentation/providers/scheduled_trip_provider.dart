@@ -1,10 +1,7 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:amazon_track_data/core/constants/firestore_paths.dart';
 import 'package:amazon_track_data/data/models/scheduled_trip.dart';
 import 'auth_provider.dart';
-
-final _firestore = FirebaseFirestore.instance;
+import 'service_provider.dart';
 
 /// Todas as viagens agendadas futuras (para passageiros).
 /// Filtra apenas por data no Firestore para evitar índice composto.
@@ -12,15 +9,7 @@ final _firestore = FirebaseFirestore.instance;
 final upcomingTripsProvider =
     FutureProvider<List<ScheduledTrip>>((ref) async {
   final now = DateTime.now().millisecondsSinceEpoch;
-  final snap = await _firestore
-      .collection(FirestorePaths.scheduledTripsCollection)
-      .where('departureDateMs', isGreaterThan: now)
-      .orderBy('departureDateMs')
-      .get();
-  return snap.docs
-      .map((d) => ScheduledTrip.fromMap(d.id, d.data()))
-      .where((t) => !t.isCancelled)
-      .toList();
+  return ref.watch(firestoreDatasourceProvider).getUpcomingScheduledTrips(now);
 });
 
 /// Viagens agendadas do barqueiro atual.
@@ -29,49 +18,49 @@ final myScheduledTripsProvider =
     FutureProvider<List<ScheduledTrip>>((ref) async {
   final userId = ref.watch(currentUserIdProvider);
   if (userId == null) return [];
-  final snap = await _firestore
-      .collection(FirestorePaths.scheduledTripsCollection)
-      .where('ownerId', isEqualTo: userId)
-      .get();
-  final trips = snap.docs
-      .map((d) => ScheduledTrip.fromMap(d.id, d.data()))
-      .toList();
-  trips.sort((a, b) => a.departureDateMs.compareTo(b.departureDateMs));
-  return trips;
+  return ref
+      .watch(firestoreDatasourceProvider)
+      .getScheduledTripsByOwner(userId);
 });
 
-/// Cria uma nova viagem agendada.
-final createScheduledTripProvider =
-    FutureProvider.family<void, ScheduledTrip>((ref, trip) async {
-  final doc = _firestore
-      .collection(FirestorePaths.scheduledTripsCollection)
-      .doc();
-  await doc.set(ScheduledTrip(
-    id: doc.id,
-    boatId: trip.boatId,
-    boatName: trip.boatName,
-    ownerId: trip.ownerId,
-    ownerName: trip.ownerName,
-    departurePoint: trip.departurePoint,
-    arrivalPoint: trip.arrivalPoint,
-    stops: trip.stops,
-    departureDateMs: trip.departureDateMs,
-    estimatedArrivalMs: trip.estimatedArrivalMs,
-    availableSeats: trip.availableSeats,
-    notes: trip.notes,
-    createdAt: DateTime.now().millisecondsSinceEpoch,
-  ).toMap());
-  ref.invalidate(myScheduledTripsProvider);
-  ref.invalidate(upcomingTripsProvider);
-});
+/// Comandos das viagens agendadas. Métodos em vez de FutureProvider.family:
+/// o provider guardava o resultado por parâmetro, e repetir a chamada (por
+/// exemplo, depois de uma falha sem internet) não executava de novo.
+class ScheduledTripController {
+  ScheduledTripController(this._ref);
+  final Ref _ref;
 
-/// Cancela uma viagem agendada.
-final cancelScheduledTripProvider =
-    FutureProvider.family<void, String>((ref, tripId) async {
-  await _firestore
-      .collection(FirestorePaths.scheduledTripsCollection)
-      .doc(tripId)
-      .update({'isCancelled': true});
-  ref.invalidate(myScheduledTripsProvider);
-  ref.invalidate(upcomingTripsProvider);
-});
+  /// Cria a viagem com id novo e data de criação atual (ignora os de [trip]).
+  Future<void> create(ScheduledTrip trip) async {
+    final ds = _ref.read(firestoreDatasourceProvider);
+    await ds.saveScheduledTrip(ScheduledTrip(
+      id: ds.newScheduledTripId(),
+      boatId: trip.boatId,
+      boatName: trip.boatName,
+      ownerId: trip.ownerId,
+      ownerName: trip.ownerName,
+      departurePoint: trip.departurePoint,
+      arrivalPoint: trip.arrivalPoint,
+      stops: trip.stops,
+      departureDateMs: trip.departureDateMs,
+      estimatedArrivalMs: trip.estimatedArrivalMs,
+      availableSeats: trip.availableSeats,
+      notes: trip.notes,
+      createdAt: DateTime.now().millisecondsSinceEpoch,
+    ));
+    _atualizarListas();
+  }
+
+  Future<void> cancel(String tripId) async {
+    await _ref.read(firestoreDatasourceProvider).cancelScheduledTrip(tripId);
+    _atualizarListas();
+  }
+
+  void _atualizarListas() {
+    _ref.invalidate(myScheduledTripsProvider);
+    _ref.invalidate(upcomingTripsProvider);
+  }
+}
+
+final scheduledTripControllerProvider =
+    Provider<ScheduledTripController>(ScheduledTripController.new);

@@ -7,6 +7,7 @@ import 'package:amazon_track_data/data/models/user_model.dart';
 import 'package:amazon_track_data/presentation/providers/auth_provider.dart';
 import 'package:amazon_track_data/presentation/providers/boat_provider.dart';
 import 'package:amazon_track_data/presentation/providers/scheduled_trip_provider.dart';
+import 'package:amazon_track_data/core/errors/error_messages.dart';
 import 'package:amazon_track_data/core/extensions/context_extensions.dart';
 
 class TripCalendarScreen extends ConsumerStatefulWidget {
@@ -341,9 +342,16 @@ class _ScheduledTripCard extends StatelessWidget {
                         ],
                       ),
                     );
-                    if (confirm == true) {
-                      await ref.read(
-                          cancelScheduledTripProvider(trip.id).future);
+                    if (confirm != true) return;
+                    try {
+                      await ref
+                          .read(scheduledTripControllerProvider)
+                          .cancel(trip.id);
+                    } catch (e) {
+                      if (context.mounted) {
+                        context.showErrorSnackBar(
+                            'Erro ao cancelar: ${mensagemAmigavel(e)}');
+                      }
                     }
                   },
                   icon: const Icon(Icons.cancel_outlined,
@@ -556,7 +564,7 @@ class _AddTripFormState extends ConsumerState<_AddTripForm> {
           .where((s) => s.isNotEmpty)
           .toList();
 
-      await ref.read(createScheduledTripProvider(ScheduledTrip(
+      await ref.read(scheduledTripControllerProvider).create(ScheduledTrip(
         id: '',
         boatId: _selectedBoat!.id,
         boatName: _selectedBoat!.name,
@@ -570,7 +578,7 @@ class _AddTripFormState extends ConsumerState<_AddTripForm> {
         availableSeats: int.tryParse(_seatsCtrl.text.trim()),
         notes: _notesCtrl.text.trim(),
         createdAt: 0,
-      )).future);
+      ));
 
       if (mounted) {
         Navigator.pop(context);

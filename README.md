@@ -49,7 +49,7 @@ O build release exige a chave de assinatura. Sem ela o build falha de propósito
 ## Testes
 
 ```powershell
-flutter test                         # unidade, widget e inspeção (253 testes)
+flutter test                         # unidade, widget e inspeção (262 testes)
 
 cd test/firebase_rules               # regras do Firebase no emulador (Node 20+ e JDK 21)
 npm install

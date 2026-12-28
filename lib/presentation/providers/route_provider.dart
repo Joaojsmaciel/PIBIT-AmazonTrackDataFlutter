@@ -21,11 +21,21 @@ final allStopsProvider = FutureProvider<List<StopModel>>((ref) async {
   return await routeRepo.getAllStops();
 });
 
-final createRouteProvider = FutureProvider.family<void, RouteModel>((ref, route) async {
-  final routeRepo = ref.watch(routeRepositoryProvider);
-  await routeRepo.createRoute(route);
-  ref.invalidate(allRoutesProvider);
-});
+/// Comandos das rotas. Método em vez de FutureProvider.family: o provider
+/// guardava o resultado por parâmetro, e repetir a mesma rota (por exemplo,
+/// depois de uma falha sem internet) não gravava de novo.
+class RouteController {
+  RouteController(this._ref);
+  final Ref _ref;
+
+  Future<void> create(RouteModel route) async {
+    await _ref.read(routeRepositoryProvider).createRoute(route);
+    _ref.invalidate(allRoutesProvider);
+  }
+}
+
+final routeControllerProvider =
+    Provider<RouteController>(RouteController.new);
 
 final selectedRouteProvider = StateProvider<RouteModel?>((ref) => null);
 
