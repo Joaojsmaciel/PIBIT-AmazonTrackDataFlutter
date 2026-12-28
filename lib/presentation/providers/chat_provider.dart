@@ -11,23 +11,36 @@ final chatMessagesProvider =
   return ds.watchChatMessages(chatId);
 });
 
-/// Envia uma mensagem. Recebe ({chatId, text, senderName}).
-final sendChatMessageProvider = FutureProvider.family<void,
-    ({String chatId, String text, String senderName})>((ref, params) async {
-  final ds = ref.read(firestoreDatasourceProvider);
-  final uid = ref.read(currentUserIdProvider);
-  if (uid == null) throw Exception('Usuário não autenticado');
+/// Comandos do chat. Método em vez de FutureProvider.family: o provider
+/// guardava o resultado por parâmetro, e o mesmo texto na mesma conversa não
+/// era enviado de novo (nem reenviado depois de uma falha).
+class ChatController {
+  ChatController(this._ref);
+  final Ref _ref;
 
-  final msg = ChatMessage(
-    id: '${uid}_${DateTime.now().millisecondsSinceEpoch}',
-    chatId: params.chatId,
-    senderId: uid,
-    senderName: params.senderName,
-    text: params.text.trim(),
-    timestamp: DateTime.now().millisecondsSinceEpoch,
-  );
-  await ds.sendChatMessage(msg);
-});
+  Future<void> send({
+    required String chatId,
+    required String text,
+    required String senderName,
+  }) async {
+    final ds = _ref.read(firestoreDatasourceProvider);
+    final uid = _ref.read(currentUserIdProvider);
+    if (uid == null) throw Exception('Usuário não autenticado');
+
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final msg = ChatMessage(
+      id: '${uid}_$now',
+      chatId: chatId,
+      senderId: uid,
+      senderName: senderName,
+      text: text.trim(),
+      timestamp: now,
+    );
+    await ds.sendChatMessage(msg);
+  }
+}
+
+final chatControllerProvider = Provider<ChatController>(ChatController.new);
 
 /// Stream da caixa de entrada do barqueiro — todas as conversas em que ele é participante.
 final barqueiroChatInboxProvider =

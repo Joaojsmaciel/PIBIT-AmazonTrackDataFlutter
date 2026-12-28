@@ -257,7 +257,13 @@ class LocationRepository {
   }
 
   /// Retorna todos os metadados de viagens de um usuário, indexados por tripId.
+  /// Só funciona para o próprio usuário (regras do Firestore).
   Future<Map<String, Map<String, dynamic>>> getTripMetaForUser(String userId) async {
     return await _firestoreDatasource.getTripMetaForUser(userId);
+  }
+
+  /// Metadados de uma viagem; de outro usuário, só a que está em andamento.
+  Future<Map<String, dynamic>?> getTripMeta(String userId, String tripId) {
+    return _firestoreDatasource.getTripMeta(userId, tripId);
   }
 }

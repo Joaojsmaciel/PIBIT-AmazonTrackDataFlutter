@@ -70,6 +70,8 @@
 	<string>Usamos sua localização para mostrar a posição no mapa.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Usamos sua localização em segundo plano durante uma viagem ativa.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Usamos suas fotos para você escolher a imagem da embarcação.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

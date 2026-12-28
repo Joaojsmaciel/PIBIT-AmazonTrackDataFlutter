@@ -1,8 +1,10 @@
 // Firestore Security Rules para Amazon Track Data — menor privilégio.
 //
 // Corrige DEF-01 (acesso horizontal), DEF-09 (CPF duplicado) e reforça
-// DEF-10 (conta inativa). Verificadas por
-// "Teste Verificação e validação/Trabalho3_Implementacao_Execucao_Relatorio/suite/firebase_rules".
+// DEF-10 (conta inativa). Localização (decisão D1 do plano de melhorias):
+// cada usuário vê só o próprio histórico; a posição ao vivo e os pontos e
+// metadados da viagem em andamento ficam visíveis a autenticados apenas para
+// barqueiros em viagem. Verificadas por test/firebase_rules (npm test).
 // Publicação: firebase deploy --only firestore:rules,storage (ver firebase.json na raiz).
 
 rules_version = '2';
@@ -24,6 +26,19 @@ service cloud.firestore {
     function cpfReservedFor(uid) {
       let cpf = request.resource.data.get('cpf', '');
       return cpf == '' || getAfter(cpfIndex(cpf)).data.uid == uid;
+    }
+    function userDoc(uid) {
+      return /databases/$(database)/documents/_root/amazontrackdata/users/$(uid);
+    }
+    function livePositionDoc(uid) {
+      return /databases/$(database)/documents/_root/amazontrackdata/livePositions/$(uid);
+    }
+    // tripId é a viagem que o barqueiro uid anuncia como em andamento.
+    function isActiveTripOf(uid, tripId) {
+      return exists(livePositionDoc(uid))
+        && get(livePositionDoc(uid)).data.get('active', false) == true
+        && get(livePositionDoc(uid)).data.get('userType', '') == 'barqueiro'
+        && get(livePositionDoc(uid)).data.get('tripId', '') == tripId;
     }
 
     match /_root/amazontrackdata {
@@ -47,12 +62,17 @@ service cloud.firestore {
       }
 
       // Índice de unicidade de CPF (id = 11 dígitos). Nunca sobrescrito.
+      // Leitura só de CPF livre ou da própria reserva: o cadastro descobre que
+      // o CPF está em uso (acesso negado), mas não de quem é. A reserva exige
+      // o mesmo CPF no próprio perfil na mesma operação, que só aceita um CPF.
       match /cpfs/{cpf} {
-        allow get: if signedIn();
+        allow get: if signedIn()
+          && (resource == null || resource.data.uid == request.auth.uid);
         allow create: if signedIn()
           && cpf.matches('^[0-9]{11}$')
           && request.resource.data.keys().hasOnly(['uid'])
-          && request.resource.data.uid == request.auth.uid;
+          && request.resource.data.uid == request.auth.uid
+          && getAfter(userDoc(request.auth.uid)).data.get('cpf', '') == cpf;
         allow list, update, delete: if false;
       }
 
@@ -74,19 +94,34 @@ service cloud.firestore {
         allow read: if signedIn();
       }
 
-      // Pontos, metadados e posição ao vivo: leitura para acompanhamento,
-      // escrita apenas pelo próprio barqueiro.
+      // Pontos e metadados: o dono lê tudo; os demais, só a viagem em
+      // andamento de um barqueiro (o app consulta os pontos por tripId e os
+      // metadados pelo id da viagem). Escrita apenas pelo próprio usuário.
       match /locations/{uid}/tracks/{trackId} {
-        allow read: if signedIn();
+        allow read: if isUser(uid)
+          || (signedIn() && isActiveTripOf(uid, resource.data.tripId));
         allow write: if isUser(uid);
       }
       match /tripMeta/{uid}/trips/{tripId} {
-        allow read: if signedIn();
+        allow get: if isUser(uid) || (signedIn() && isActiveTripOf(uid, tripId));
+        allow list: if isUser(uid);
         allow write: if isUser(uid);
       }
+      // Posição ao vivo: visível a autenticados só para barqueiros em viagem
+      // (a consulta precisa filtrar active == true e userType == 'barqueiro').
       match /livePositions/{uid} {
-        allow read: if signedIn();
-        allow write: if isUser(uid);
+        allow read: if isUser(uid)
+          || (signedIn()
+              && resource.data.get('active', false) == true
+              && resource.data.get('userType', '') == 'barqueiro');
+        // Posição ativa só com embarcação do próprio usuário: impede alguém
+        // de aparecer no mapa como o barco de outra pessoa (1 leitura extra
+        // por atualização ativa).
+        allow write: if isUser(uid)
+          && request.resource.data.get('userId', uid) == uid
+          && (request.resource.data.get('active', false) != true
+              || (request.resource.data.get('boatId', '') != ''
+                  && get(/databases/$(database)/documents/_root/amazontrackdata/boats/$(request.resource.data.boatId)).data.ownerId == uid));
       }
 
       // Agendas não são apagadas: cancelamento por isCancelled.
@@ -97,28 +132,37 @@ service cloud.firestore {
         allow delete: if false;
       }
 
-      // chatId = uidMenor_uidMaior: somente os dois participantes.
+      // chatId = uidMenor_uidMaior: somente os dois participantes, que não
+      // mudam; a última mensagem é sempre assinada por quem grava.
       match /chats/{chatId} {
+        function members() { return chatId.split('_'); }
         function participant() {
-          return signedIn() && request.auth.uid in chatId.split('_');
+          return signedIn() && members().size() == 2
+            && request.auth.uid in members();
         }
-        allow get, create, update: if participant();
+        allow get: if participant();
+        allow create, update: if participant()
+          && request.resource.data.participants == members()
+          && request.resource.data.get('lastSenderId', request.auth.uid) == request.auth.uid;
         // Caixa de entrada: where('participants', arrayContains: uid).
         allow list: if signedIn() && request.auth.uid in resource.data.participants;
         allow delete: if false;
 
+        // Mensagens não são editadas nem apagadas.
         match /messages/{messageId} {
           allow read: if participant();
           allow create: if participant()
             && request.resource.data.senderId == request.auth.uid;
-          allow update: if participant();
-          allow delete: if false;
+          allow update, delete: if false;
         }
       }
 
       match /tripSummaries/{summaryId} {
-        allow read: if signedIn();
-        allow write: if signedIn()
+        allow read, delete: if signedIn() && resource.data.userId == request.auth.uid;
+        allow create: if signedIn()
+          && request.resource.data.userId == request.auth.uid;
+        allow update: if signedIn()
+          && resource.data.userId == request.auth.uid
           && request.resource.data.userId == request.auth.uid;
       }
     }

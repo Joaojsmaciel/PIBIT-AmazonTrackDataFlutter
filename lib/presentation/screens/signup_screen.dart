@@ -136,8 +136,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     setState(() => _isLoading = true);
     try {
       final user = await ref
-          .read(signInWithGoogleWithTypeProvider(selectedType).future);
-      if (user != null) ref.read(userSessionProvider.notifier).state = user;
+          .read(authControllerProvider)
+          .signInWithGoogle(userType: selectedType);
       if (mounted) {
         if (user?.userType == UserType.passageiro) {
           context.go('/passenger-home');
@@ -318,13 +318,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   onPressed: _isLoading ? null : _signUpWithGoogle,
-                  icon: Image.asset(
-                    'assets/icons/google_logo.png',
-                    height: 20,
-                    width: 20,
-                    errorBuilder: (_, __, ___) =>
-                        const Icon(Icons.g_mobiledata, size: 22),
-                  ),
+                  icon: const Icon(Icons.g_mobiledata, size: 22),
                   label: const Text('Cadastrar com Google'),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 12),

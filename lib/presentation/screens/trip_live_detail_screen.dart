@@ -44,7 +44,8 @@ class _TripLiveDetailScreenState
   @override
   Widget build(BuildContext context) {
     final activeTripsAsync = ref.watch(activeBoatTripsProvider);
-    final trailAsync = ref.watch(watchedBoatTrailProvider);
+    // Trilha do barco desta tela, que pode não ser o barco acompanhado.
+    final trailAsync = ref.watch(boatTrailProvider(widget.boatId));
 
     return activeTripsAsync.when(
       loading: () => const Scaffold(

@@ -17,7 +17,8 @@ service firebase.storage {
       allow create, update: if request.auth != null
         && boatOwner() == request.auth.uid
         && request.resource.size < 5 * 1024 * 1024
-        && request.resource.contentType.matches('image/.*');
+        // Só imagens rasterizadas: SVG pode carregar script.
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
     }
   }
 }

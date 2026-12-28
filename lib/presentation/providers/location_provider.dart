@@ -64,8 +64,8 @@ void _addToTrail(Ref ref, double lat, double lon) {
 /// O próprio usuário é filtrado; apenas entradas com tripId preenchido aparecem.
 final trackedUsersProvider = StreamProvider<List<TrackedUserModel>>((ref) {
   final locationRepo = ref.watch(locationRepositoryProvider);
-  final authRepo = ref.read(authRepositoryProvider);
-  final currentUserId = authRepo.getCurrentUserId();
+  // watch: com outra conta, o filtro passa a excluir o novo usuário.
+  final currentUserId = ref.watch(currentUserIdProvider);
 
   return locationRepo
       .getLivePositionsStream()
@@ -85,33 +85,34 @@ final trackedUsersProvider = StreamProvider<List<TrackedUserModel>>((ref) {
 // Trilha ao vivo da embarcação acompanhada (passageiro)
 // ---------------------------------------------------------------------------
 
-/// Stream da trilha GPS da embarcação que o passageiro está acompanhando.
+/// Stream da trilha GPS da viagem em andamento de uma embarcação.
 /// Retorna lista de [LatLng] ordenada por timestamp — atualizada em tempo real
 /// conforme o barco salva pontos no Firestore.
-final watchedBoatTrailProvider = StreamProvider<List<LatLng>>((ref) {
-  final watchedBoatId = ref.watch(watchedBoatIdProvider);
-  if (watchedBoatId == null) return Stream.value(const []);
-
-  final trackedUsersAsync = ref.watch(trackedUsersProvider);
-  return trackedUsersAsync.when(
-    data: (users) {
-      TrackedUserModel? boat;
-      for (final u in users) {
-        if (u.boatId == watchedBoatId) {
-          boat = u;
-          break;
-        }
+final boatTrailProvider = StreamProvider.autoDispose
+    .family<List<LatLng>, String>((ref, boatId) {
+  // select: só reassina os pontos quando muda o dono ou a viagem do barco,
+  // não a cada nova posição ao vivo.
+  final trip = ref.watch(trackedUsersProvider.select((async) {
+    for (final u in async.valueOrNull ?? const <TrackedUserModel>[]) {
+      if (u.boatId == boatId && u.tripId.isNotEmpty) {
+        return (userId: u.userId, tripId: u.tripId);
       }
-      if (boat == null || boat.tripId.isEmpty) return Stream.value(const []);
+    }
+    return null;
+  }));
+  if (trip == null) return Stream.value(const []);
 
-      final locationRepo = ref.read(locationRepositoryProvider);
-      return locationRepo
-          .getTripPointsStream(boat.userId, boat.tripId)
-          .map((pts) => pts.map((p) => LatLng(p.latitude, p.longitude)).toList());
-    },
-    loading: () => Stream.value(const []),
-    error: (_, __) => Stream.value(const []),
-  );
+  return ref
+      .read(locationRepositoryProvider)
+      .getTripPointsStream(trip.userId, trip.tripId)
+      .map((pts) => pts.map((p) => LatLng(p.latitude, p.longitude)).toList());
+});
+
+/// Trilha da embarcação que o passageiro está acompanhando.
+final watchedBoatTrailProvider = Provider<AsyncValue<List<LatLng>>>((ref) {
+  final watchedBoatId = ref.watch(watchedBoatIdProvider);
+  if (watchedBoatId == null) return const AsyncData([]);
+  return ref.watch(boatTrailProvider(watchedBoatId));
 });
 
 // ---------------------------------------------------------------------------
@@ -160,13 +161,30 @@ final backgroundLocationBridgeProvider =
 // Inicia rastreamento
 // ---------------------------------------------------------------------------
 
+/// Comandos da viagem. Método em vez de FutureProvider.family: o provider
+/// guardava o resultado por parâmetro, e repetir os mesmos parâmetros não
+/// executava de novo.
+class TrackingController {
+  TrackingController(this._ref);
+  final Ref _ref;
+
+  Future<void> start(TripStartParams params) => _startTracking(_ref, params);
+}
+
+final trackingControllerProvider =
+    Provider<TrackingController>(TrackingController.new);
+
 /// Inicia o rastreamento GPS com Store-Carry-and-Forward (DTN).
 ///
 /// O [BackgroundTrackingService] é a fonte única de GPS para evitar pontos
 /// duplicados. Ele continua ativo com a tela apagada, salva no SQLite e
 /// sincroniza com o Firestore quando há internet.
-final startTrackingProvider =
-    FutureProvider.family<void, TripStartParams>((ref, params) async {
+Future<void> _startTracking(Ref ref, TripStartParams params) async {
+  // Uma viagem por vez: um segundo início reiniciaria o serviço com outra trip.
+  if (ref.read(isTrackingProvider)) {
+    throw StateError('Já existe uma viagem em andamento.');
+  }
+
   final boatId = params.boatId;
   final tripId = const Uuid().v4();
 
@@ -204,8 +222,7 @@ final startTrackingProvider =
     throw StateError('Usuário não identificado. Entre novamente e tente.');
   }
 
-  debugPrint(
-      '[tracking] userId=$userId user=${user.fullName} boatId=$boatId tripId=$tripId');
+  debugPrint('[tracking] userId=$userId boatId=$boatId tripId=$tripId');
 
   // Salva metadados da viagem (não depende de internet graças ao offline-first)
   try {
@@ -254,13 +271,23 @@ final startTrackingProvider =
       'Não foi possível iniciar a coleta em segundo plano: $e',
     );
   }
-});
+}
 
 // ---------------------------------------------------------------------------
 // Para rastreamento
 // ---------------------------------------------------------------------------
 
-final stopTrackingWithResetProvider = FutureProvider.autoDispose<void>((ref) async {
+final stopTrackingWithResetProvider =
+    FutureProvider.autoDispose<void>((ref) => stopActiveTracking(ref));
+
+/// Encerra o ForegroundService e limpa o estado local da viagem.
+///
+/// Com [inactiveTimeout], a espera pela gravação de "inativo" no Firestore é
+/// limitada e falhas são apenas registradas: usado no logout, que não pode
+/// travar sem internet nem deixar de sair. Sem ele, o erro é propagado.
+/// Os pontos pendentes na fila SQLite não são apagados.
+Future<void> stopActiveTracking(Ref ref, {Duration? inactiveTimeout}) async {
+  final userId = ref.read(authRepositoryProvider).getCurrentUserId();
   await BackgroundTrackingService.stopTracking();
   await NotificationService().cancelPersistentTracking();
   ref.read(geofenceServiceProvider).resetStatus();
@@ -269,11 +296,34 @@ final stopTrackingWithResetProvider = FutureProvider.autoDispose<void>((ref) asy
   ref.read(selectedBoatForTrackingProvider.notifier).state = null;
   ref.read(liveLocationProvider.notifier).state = null;
   ref.read(liveTrailProvider.notifier).state = const [];
+  if (userId == null) return;
   // Marca posição ao vivo como inativa no Firestore
-  final userId = ref.read(authRepositoryProvider).getCurrentUserId();
-  if (userId != null) {
-    await ref.read(locationRepositoryProvider).setLivePositionInactive(userId);
+  final inativo =
+      ref.read(locationRepositoryProvider).setLivePositionInactive(userId);
+  if (inactiveTimeout == null) {
+    await inativo;
+    return;
   }
+  try {
+    await inativo.timeout(inactiveTimeout);
+  } catch (e) {
+    debugPrint('[tracking] posição ao vivo não marcada como inativa: $e');
+  }
+}
+
+/// Encerra a viagem em andamento antes do logout, se houver uma.
+/// Substituível nos testes, que não têm o ForegroundService.
+final logoutTrackingStopperProvider = Provider<Future<void> Function()>((ref) {
+  return () async {
+    var ativo = ref.read(isTrackingProvider);
+    if (!ativo) {
+      try {
+        ativo = await BackgroundTrackingService.isRunning();
+      } catch (_) {}
+    }
+    if (!ativo) return;
+    await stopActiveTracking(ref, inactiveTimeout: const Duration(seconds: 3));
+  };
 });
 
 final stopTrackingProvider = FutureProvider.autoDispose<void>((ref) async {

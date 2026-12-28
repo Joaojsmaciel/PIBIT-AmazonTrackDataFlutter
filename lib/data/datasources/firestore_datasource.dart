@@ -58,16 +58,34 @@ class FirestoreDatasource {
         tx.set(userRef, user.toMap());
       });
     } on FirebaseException catch (e) {
-      throw FirestoreFailure(
-        message: e.message ?? 'Erro ao criar usuário',
-        code: e.code,
-      );
+      // As regras negam a leitura de um CPF reservado por outra conta, então
+      // a transação falha com acesso negado em vez de devolver o documento.
+      if (e.code == 'permission-denied' && await _cpfReservadoPorOutro(cpfRef)) {
+        cpfEmUso = true;
+      } else {
+        throw FirestoreFailure(
+          message: e.message ?? 'Erro ao criar usuário',
+          code: e.code,
+        );
+      }
     }
     if (cpfEmUso) {
       throw ValidationFailure(
         message: 'Este CPF já está cadastrado em outra conta.',
         code: 'cpf-already-in-use',
       );
+    }
+  }
+
+  /// true se a reserva do CPF existe e pertence a outra conta (leitura
+  /// negada pelas regras). Livre ou da própria conta: false.
+  Future<bool> _cpfReservadoPorOutro(
+      DocumentReference<Map<String, dynamic>> cpfRef) async {
+    try {
+      await cpfRef.get();
+      return false;
+    } on FirebaseException catch (e) {
+      return e.code == 'permission-denied';
     }
   }
 
@@ -361,12 +379,14 @@ class FirestoreDatasource {
     }
   }
 
-  /// Stream de todas as posições ao vivo ativas.
-  /// Sem collectionGroup, sem índice composto — coleção plana.
+  /// Stream das posições ao vivo de barqueiros em viagem.
+  /// As regras só liberam esses documentos a terceiros, então a consulta
+  /// precisa dos dois filtros (igualdades não exigem índice composto).
   Stream<List<TrackedUserModel>> getLivePositionsStream() {
     return _firestore
         .collection(FirestorePaths.livePositionsCollection)
         .where('active', isEqualTo: true)
+        .where('userType', isEqualTo: 'barqueiro')
         .snapshots()
         .map((snap) => snap.docs
             .map((doc) => TrackedUserModel.fromMap(doc.data()))
@@ -497,7 +517,25 @@ class FirestoreDatasource {
     }
   }
 
+  /// Metadados de uma viagem. Para viagens de outro usuário, as regras só
+  /// liberam a que está em andamento, lida pelo id.
+  Future<Map<String, dynamic>?> getTripMeta(String userId, String tripId) async {
+    try {
+      final doc = await _firestore
+          .collection(FirestorePaths.tripMetaPath(userId))
+          .doc(tripId)
+          .get();
+      return doc.data();
+    } on FirebaseException catch (e) {
+      throw FirestoreFailure(
+        message: e.message ?? 'Erro ao buscar metadados da viagem',
+        code: e.code,
+      );
+    }
+  }
+
   /// Retorna todos os metadados de viagens de um usuário, indexados por tripId.
+  /// Só o próprio usuário pode listar as suas viagens.
   Future<Map<String, Map<String, dynamic>>> getTripMetaForUser(
       String userId) async {
     try {

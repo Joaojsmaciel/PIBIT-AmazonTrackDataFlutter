@@ -425,8 +425,6 @@ class _BoatSelectionDialogState extends ConsumerState<BoatSelectionDialog> {
           : route.destination.longitude,
     );
 
-    ref.invalidate(startTrackingProvider(params));
-
     void avisarErro(Object erro) => messenger.showSnackBar(SnackBar(
           content: Text(
               'Erro ao iniciar rastreamento: ${mensagemAmigavel(erro)}'),
@@ -434,7 +432,7 @@ class _BoatSelectionDialogState extends ConsumerState<BoatSelectionDialog> {
         ));
 
     try {
-      ref.read(startTrackingProvider(params).future).then((_) {
+      ref.read(trackingControllerProvider).start(params).then((_) {
         messenger.showSnackBar(SnackBar(
           content: Text(
               'Rastreamento iniciado: ${params.departurePoint} → ${params.arrivalPoint}'),

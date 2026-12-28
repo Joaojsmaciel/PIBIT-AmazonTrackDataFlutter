@@ -83,9 +83,9 @@ class ProfileScreen extends ConsumerWidget {
                           style: TextStyle(fontSize: 12, color: Colors.grey),
                         ),
                         Text(
-                          user.cpf.length == 11
-                              ? Validators.formatCPF(user.cpf)
-                              : user.cpf.isEmpty ? 'Não informado' : user.cpf,
+                          user.cpf.isEmpty
+                              ? 'Não informado'
+                              : Validators.maskCPF(user.cpf),
                           style: const TextStyle(fontSize: 16),
                         ),
                         const SizedBox(height: 16),
@@ -139,12 +139,10 @@ class ProfileScreen extends ConsumerWidget {
             onPressed: () async {
               Navigator.pop(dialogContext);
               try {
-                await ref.read(signOutProvider.future);
-                // Limpa o cache do usuário para que o próximo login não
-                // mostre dados do usuário anterior.
-                ref.read(userSessionProvider.notifier).state = null;
-                ref.invalidate(currentUserProvider);
-                
+                // Encerra a viagem em andamento e limpa o cache do usuário,
+                // para que o próximo login não mostre dados do anterior.
+                await ref.read(authControllerProvider).signOut();
+
                 await Future.delayed(const Duration(milliseconds: 500));
                 
                 if (context.mounted) {

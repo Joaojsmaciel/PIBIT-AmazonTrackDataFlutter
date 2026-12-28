@@ -12,7 +12,28 @@
           "package_name": "com.example.amazontrackdata"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "414477644661-0nqtf1qupn2tjqkscv2q7kl041blm92q.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.amazontrackdata",
+            "certificate_hash": "71c395b12a3a7097467186c4a30db2f44ea14437"
+          }
+        },
+        {
+          "client_id": "414477644661-tipes4l0grmndgbbp2be754qlgpejrib.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.amazontrackdata",
+            "certificate_hash": "03b4489e1922a5d98dc58ef0ceb6a9335cabfd7f"
+          }
+        },
+        {
+          "client_id": "414477644661-hhudll3e6k69df1fjlh86be6h1v2ugil.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBYw8XnJCbYUXwdt7sZRcppVxELOvKROhQ"
@@ -20,7 +41,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "414477644661-hhudll3e6k69df1fjlh86be6h1v2ugil.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     },
@@ -31,7 +57,12 @@
           "package_name": "com.example.capdex"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "414477644661-hhudll3e6k69df1fjlh86be6h1v2ugil.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBYw8XnJCbYUXwdt7sZRcppVxELOvKROhQ"
@@ -39,7 +70,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "414477644661-hhudll3e6k69df1fjlh86be6h1v2ugil.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

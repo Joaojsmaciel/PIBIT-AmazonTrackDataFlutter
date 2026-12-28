@@ -72,9 +72,40 @@ jobs:
       - run: npm ci
       - run: npm run build
 
+  firebase-rules:
+    name: Regras do Firebase (emulador)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: test/firebase_rules
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: test/firebase_rules/package-lock.json
+
+      # O emulador do Firestore do firebase-tools 14 exige JDK 21.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ hashFiles('test/firebase_rules/package-lock.json') }}
+
+      - run: npm ci
+
+      # Testa docs/FIRESTORE_RULES.txt e docs/STORAGE_RULES.txt (modo padrão).
+      - run: npm test
+
   release:
     name: Tag e GitHub Release
-    needs: [app, website]
+    needs: [app, website, firebase-rules]
     if: github.event_name == 'push' && github.ref_name == 'main'
     runs-on: ubuntu-latest
     permissions:

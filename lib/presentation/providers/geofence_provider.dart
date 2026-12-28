@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -8,6 +7,8 @@ import 'package:amazon_track_data/core/services/geofence_service.dart';
 import 'package:amazon_track_data/core/services/notification_service.dart';
 import 'package:amazon_track_data/core/services/offline_sync_service.dart';
 import 'package:amazon_track_data/data/models/port_model.dart';
+
+import 'auth_provider.dart';
 
 // ---------------------------------------------------------------------------
 // Singletons de serviço
@@ -107,6 +108,8 @@ class WatchedBoatNotifier extends StateNotifier<String?> {
     if (_userId.isEmpty) return;
     final prefs = await SharedPreferences.getInstance();
     final savedBoatId = prefs.getString(_storageKey);
+    // Descartado durante a espera (outra conta entrou).
+    if (!mounted) return;
     if (savedBoatId != null && savedBoatId.isNotEmpty) {
       state = savedBoatId;
     }
@@ -129,7 +132,8 @@ class WatchedBoatNotifier extends StateNotifier<String?> {
 /// [null] = nenhum barco sendo acompanhado.
 final watchedBoatIdProvider =
     StateNotifierProvider<WatchedBoatNotifier, String?>((ref) {
-  final userId = FirebaseAuth.instance.currentUser?.uid ?? '';
+  // Recriado a cada troca de conta: a escolha salva é por usuário.
+  final userId = ref.watch(currentUserIdProvider) ?? '';
   return WatchedBoatNotifier(userId);
 });
 
