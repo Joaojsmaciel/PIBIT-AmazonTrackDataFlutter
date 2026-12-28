@@ -236,7 +236,7 @@ class _RouteRegistrationScreenState
         createdAt: DateTime.now().millisecondsSinceEpoch,
       );
 
-      await ref.read(createRouteProvider(route).future);
+      await ref.read(routeControllerProvider).create(route);
       if (mounted) {
         context.showSuccessSnackBar('Rota habitual cadastrada.');
         context.pop(true);

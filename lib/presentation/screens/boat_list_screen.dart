@@ -114,7 +114,8 @@ class _BoatListScreenState extends ConsumerState<BoatListScreen> {
                         if (confirm == true) {
                           try {
                             await ref
-                                .read(deleteBoatProvider(boat.id).future);
+                                .read(boatControllerProvider)
+                                .delete(boat.id);
                           } catch (e) {
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(

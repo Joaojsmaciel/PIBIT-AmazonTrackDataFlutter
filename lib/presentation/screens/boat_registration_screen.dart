@@ -155,9 +155,9 @@ class _BoatRegistrationScreenState
           routeCities: routeCities,
           routes: selectedRoutes.isNotEmpty ? selectedRoutes : editing.routes,
         );
-        await ref.read(updateBoatProvider(
-          (boat: updated, imageFile: imageFile),
-        ).future);
+        await ref
+            .read(boatControllerProvider)
+            .update(updated, imageFile: imageFile);
       } else {
         // ── Novo cadastro ────────────────────────────────────────────
         final boat = BoatModel(
@@ -171,9 +171,9 @@ class _BoatRegistrationScreenState
           type: typeController.text.trim(),
           createdAt: DateTime.now().millisecondsSinceEpoch,
         );
-        await ref.read(createBoatProvider(
-          (boat: boat, imageFile: imageFile),
-        ).future);
+        await ref
+            .read(boatControllerProvider)
+            .create(boat, imageFile: imageFile);
       }
 
       // Limpa o barco selecionado e os providers temporários

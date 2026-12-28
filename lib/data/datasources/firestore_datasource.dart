@@ -10,6 +10,7 @@ import 'package:amazon_track_data/data/models/location_model.dart';
 import 'package:amazon_track_data/data/models/tracked_user_model.dart';
 import 'package:amazon_track_data/data/models/chat_message.dart';
 import 'package:amazon_track_data/data/models/chat_conversation.dart';
+import 'package:amazon_track_data/data/models/scheduled_trip.dart';
 
 class FirestoreDatasource {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -621,4 +622,41 @@ class FirestoreDatasource {
             .map((d) => ChatConversation.fromMap(d.id, d.data()))
             .toList());
   }
+
+  // Viagens agendadas
+
+  CollectionReference<Map<String, dynamic>> get _scheduledTrips =>
+      _firestore.collection(FirestorePaths.scheduledTripsCollection);
+
+  /// Viagens com partida depois de [afterMs], por data de partida. Filtra só
+  /// por data no Firestore (sem índice composto); canceladas saem no cliente.
+  Future<List<ScheduledTrip>> getUpcomingScheduledTrips(int afterMs) async {
+    final snap = await _scheduledTrips
+        .where('departureDateMs', isGreaterThan: afterMs)
+        .orderBy('departureDateMs')
+        .get();
+    return snap.docs
+        .map((d) => ScheduledTrip.fromMap(d.id, d.data()))
+        .where((t) => !t.isCancelled)
+        .toList();
+  }
+
+  /// Viagens de um barqueiro, ordenadas no cliente (sem índice composto).
+  Future<List<ScheduledTrip>> getScheduledTripsByOwner(String ownerId) async {
+    final snap =
+        await _scheduledTrips.where('ownerId', isEqualTo: ownerId).get();
+    final trips =
+        snap.docs.map((d) => ScheduledTrip.fromMap(d.id, d.data())).toList();
+    trips.sort((a, b) => a.departureDateMs.compareTo(b.departureDateMs));
+    return trips;
+  }
+
+  /// Id novo para uma viagem agendada, gerado sem acesso à rede.
+  String newScheduledTripId() => _scheduledTrips.doc().id;
+
+  Future<void> saveScheduledTrip(ScheduledTrip trip) =>
+      _scheduledTrips.doc(trip.id).set(trip.toMap());
+
+  Future<void> cancelScheduledTrip(String tripId) =>
+      _scheduledTrips.doc(tripId).update({'isCancelled': true});
 }

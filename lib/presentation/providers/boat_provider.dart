@@ -17,30 +17,35 @@ final userBoatsProvider = FutureProvider<List<BoatModel>>((ref) async {
   return await boatRepo.getUserBoats(userId);
 });
 
-final createBoatProvider = FutureProvider.family<void, ({
-  BoatModel boat,
-  File? imageFile,
-})>((ref, params) async {
-  final boatRepo = ref.watch(boatRepositoryProvider);
-  await boatRepo.createBoat(params.boat, imageFile: params.imageFile);
-  // Invalida o cache para refresh
-  ref.invalidate(userBoatsProvider);
-});
+/// Comandos das embarcações. Métodos em vez de FutureProvider.family: o
+/// provider guardava o resultado por parâmetro, e repetir a chamada (por
+/// exemplo, depois de uma falha sem internet) não executava de novo.
+class BoatController {
+  BoatController(this._ref);
+  final Ref _ref;
 
-final updateBoatProvider = FutureProvider.family<void, ({
-  BoatModel boat,
-  File? imageFile,
-})>((ref, params) async {
-  final boatRepo = ref.watch(boatRepositoryProvider);
-  await boatRepo.updateBoat(params.boat, imageFile: params.imageFile);
-  ref.invalidate(userBoatsProvider);
-});
+  Future<void> create(BoatModel boat, {File? imageFile}) async {
+    await _ref
+        .read(boatRepositoryProvider)
+        .createBoat(boat, imageFile: imageFile);
+    _ref.invalidate(userBoatsProvider);
+  }
 
-final deleteBoatProvider = FutureProvider.family<void, String>((ref, boatId) async {
-  final boatRepo = ref.watch(boatRepositoryProvider);
-  await boatRepo.deleteBoat(boatId);
-  ref.invalidate(userBoatsProvider);
-});
+  Future<void> update(BoatModel boat, {File? imageFile}) async {
+    await _ref
+        .read(boatRepositoryProvider)
+        .updateBoat(boat, imageFile: imageFile);
+    _ref.invalidate(userBoatsProvider);
+  }
+
+  Future<void> delete(String boatId) async {
+    await _ref.read(boatRepositoryProvider).deleteBoat(boatId);
+    _ref.invalidate(userBoatsProvider);
+  }
+}
+
+final boatControllerProvider =
+    Provider<BoatController>(BoatController.new);
 
 final selectedBoatProvider = StateProvider<BoatModel?>((ref) => null);
 
